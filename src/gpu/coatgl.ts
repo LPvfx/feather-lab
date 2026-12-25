@@ -3,7 +3,8 @@ import plume from '../shaders/plume.wgsl?raw';
 import { F, FRAME_WORDS, SOLID_FLOATS, strip, type Engine } from './frame';
 import { wgslToGlsl } from './translate';
 /** The whole owl on WebGL2, for browsers without WebGPU. The colouring code is the same source, translated; only corners and passes are written again here. */
-const src = wgslToGlsl(common), cut = src.indexOf('const float PI'), HEAD = `#version 300 es
+const src = wgslToGlsl(common), cut = src.indexOf('const float PI');
+export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow;
 #define select(f,t,c) ((c) ? (t) : (f))
 ${src.slice(0, cut)}
@@ -14,7 +15,8 @@ ${wgslToGlsl(plume)}
 uniform vec4 regions[100]; uniform bool toSun;
 KindRow kindRow(int i) { int r = i * 5; return KindRow(regions[r], regions[r + 1], regions[r + 2], regions[r + 3], regions[r + 4]); }
 vec4 clip(vec4 p) { return vec4(p.xy, 2.0 * p.z - p.w, p.w); }
-`, SHADOW = `uniform sampler2DShadow shadowT;
+`;
+export const SHADOW = `uniform sampler2DShadow shadowT;
 float inMap(vec2 uv) { return step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5); }
 float tapSun(vec2 uv, float z) { return mix(1.0, texture(shadowT, vec3(clamp(uv.x, 0.002, 0.998) * 0.5, uv.y, z)), inMap(uv)); }
 float shadowSoft(vec3 p, vec3 n, float off) { vec4 q = F.svp * vec4(p + n * (0.0016 + off) + F.sun.xyz * (0.0035 + off * 0.5), 1.0); vec2 uv = q.xy * 0.5 + 0.5; float e = 2.1 / F.res.z; return tapSun(uv, q.z) * 0.28 + (tapSun(uv + vec2(0.6, -0.9) * e, q.z) + tapSun(uv + vec2(-0.9, -0.6) * e, q.z) + tapSun(uv + vec2(-0.6, 0.9) * e, q.z) + tapSun(uv + vec2(0.9, 0.6) * e, q.z)) * 0.18; }
@@ -37,7 +39,7 @@ void main() { KindRow k = kindRow(int(fa.w + 0.5)); k.e.x *= qg.w; k.e.y *= qg.w
   else { vec4 w = vec4((1.0 - 3.0 * s) * (1.0 - 1.5 * s) * (1.0 - s), 9.0 * s * (1.0 - 1.5 * s) * (1.0 - s), -4.5 * s * (1.0 - 3.0 * s) * (1.0 - s), s * (1.0 - 3.0 * s) * (1.0 - 1.5 * s)), d = vec4(-5.5 + 18.0 * s - 13.5 * s * s, 9.0 - 45.0 * s + 40.5 * s * s, -4.5 + 36.0 * s - 40.5 * s * s, 1.0 - 9.0 * s + 13.5 * s * s);
     vec3 c = fa.xyz * w.x + fb.xyz * w.y + fc.xyz * w.z + fd.xyz * w.w; T = normalize(fa.xyz * d.x + fb.xyz * d.y + fc.xyz * d.z + fd.xyz * d.w); vec3 n0 = normalize(qa.xyz * (1.0 - s) * (1.0 - 3.0 * s) + qg.xyz * 4.5 * s * (1.0 - s) + qb.xyz * s * (1.5 * s - 0.5)), b = normalize(cross(n0, T)), n = cross(T, b); P = c + b * x - n * (qa.w * x * x * 0.5); N = normalize(n + b * qa.w * x); }
   vP = P; vN = N; vT = T; vS = vec2(s, x); vZ = vec2(L, hand); gE = fe; gK = vec4(fa.w, fd.w, qg.w, qb.w); gl_Position = clip((toSun ? F.svp : F.vp) * vec4(P, 1.0)); }`;
-const COAT_FS = HEAD + SHADOW + `in vec2 vS; in vec3 vP, vN, vT; in vec2 vZ; flat in vec4 gE, gK; out vec4 o;
+export const COAT_FS = HEAD + SHADOW + `in vec2 vS; in vec3 vP, vN, vT; in vec2 vZ; flat in vec4 gE, gK; out vec4 o;
 void main() { KindRow k = kindRow(int(gK.x + 0.5)); bool cov = (gK.x > 9.5 && gK.x < 11.5) || abs(gK.x - 16.0) < 0.5; if (cov) k.a = vec4(mix(k.a.xyz, k.b.xyz, 0.85), k.a.w); if (cov) k.b.w = 0.02 + 1.35 * max(-gE.w, 0.0); k.d.y *= 1.0 - max(-gE.w, 0.0); k.e.x *= gK.z; k.e.y *= gK.z;
   float L = vZ.x, xw = vS.y, hand = vZ.y; vec2 g1 = vec2(dFdx(vS.x), dFdy(vS.x)) * L, g2 = vec2(dFdx(xw), dFdy(xw)); float px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6), side = (xw > 0.0 ? 1.0 : -1.0) * hand, ax = abs(xw);
   float soft = max(clamp(k.e.w * 1.7, 0.0, 1.0) * (gK.x > 13.5 && gK.x < 14.5 ? 0.55 : 1.0), cov ? 0.62 : 0.0); Plume v = plume(k, vS.x, ax, side, L, gE.x, gE.y, gK.y, 0.0, px); if (v.cover < 0.04) discard; v.shaft *= (1.0 - min(k.e.w * 1.6, 1.0)) * (gK.x > 9.5 ? 0.7 * smoothstep(0.35, 0.65, vS.x) : 1.0);
@@ -45,8 +47,9 @@ void main() { KindRow k = kindRow(int(gK.x + 0.5)); bool cov = (gK.x > 9.5 && gK
   if (gK.w > 0.5 && dot(normalize(vN), F.cam.xyz - vP) < 0.0) alb = mix(vec3(0.80, 0.77, 0.72), vec3(0.42, 0.38, 0.34), (1.0 - smoothstep(0.05, 0.16, l)) * 0.75); if (F.res.w > 0.5) alb = mix(alb, vec3(0.75, 0.02, 0.02), gE.z);
   o = vec4(tone(plumeShade(vP, vN, vT, side * hand, gE.x, v, vS.x, alb, shadowSoft(vP, normalize(vN), 0.011 * soft), skySeen(vP, normalize(vN)), soft)), v.cover); }`;
 const SOLID_VS = HEAD + `layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c; layout(location=3) in vec2 uv; out vec3 vP, vN; out vec4 vC; out vec2 vU; void main() { vP = p; vN = n; vC = c; vU = uv; gl_Position = clip((toSun ? F.svp : F.vp) * vec4(p, 1.0)); }`;
-const SOLID_FS = HEAD + SHADOW + `in vec3 vP, vN; in vec4 vC; in vec2 vU; out vec4 o;
+export const SOLID_FS = HEAD + SHADOW + `in vec3 vP, vN; in vec4 vC; in vec2 vU; out vec4 o;
 void main() { vec3 n = normalize(vN), V = normalize(F.cam.xyz - vP), a = vC.xyz; float m = vC.w, gloss = 0.25, pw = 40.0, ao = 1.0;
+  if (m > 7.5) { if (F.look.y < 0.01 || vU.x > 0.06 + 0.94 * F.look.y) discard; m = 0.0; }
   if (m > 6.5) { gloss = 0.0; ao = 1.15; a *= 0.92 + 0.16 * noise2(vU * vec2(9.0, 60.0)); }
   else if (m > 5.5) { float x = vU.x, y = vU.y, ex = abs(x) - 2.05, ey = y - 0.85, er = length(vec2(ex, ey)), ang = atan(ey, ex), comb = noise2(vec2(ang * 26.0 + sign(x) * 9.0, er * 1.6)) * 0.6 + noise2(vec2(ang * 70.0, er * 4.0 + 3.0)) * 0.4;
     vec3 c = vec3(0.80, 0.775, 0.725) * (0.90 + 0.14 * comb); float rust = exp(-(pow((abs(x) - 1.25) / 0.42, 2.0) + pow((y + 0.05) / 0.9, 2.0))); c = mix(c, vec3(0.42, 0.25, 0.14), rust * 0.75 * (0.7 + 0.6 * comb)); float wide = 1.0 - smoothstep(0.7, 2.7, er); a = mix(c, c * vec3(1.0, 0.90, 0.78), wide) * mix(1.0, 0.87, wide) * mix(1.0, 0.50, 1.0 - smoothstep(0.60, 1.05, er)); gloss = 0.0; }
@@ -60,13 +63,13 @@ void main() { vec3 n = normalize(vN), V = normalize(F.cam.xyz - vP), a = vC.xyz;
   vec3 L = F.sun.xyz, H = normalize(L + V); float sh = shadowSoft(vP, n, m > 6.5 ? 0.03 : m > 5.5 ? 0.012 : 0.0), nl = clamp(dot(n, L), 0.0, 1.0), fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   vec3 c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao * skySeen(vP, n)) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * (fr * min(gloss * 1.5, 1.0) + (m > 1.5 && m < 2.5 ? 0.07 : 0.0) * smoothstep(0.35, 0.75, reflect(-V, n).y));
   o = vec4(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, smoothstep(1.6, 7.5, length(vP)) * 0.92)), 1.0); }`;
-const BACK_VS = `#version 300 es
+export const BACK_VS = `#version 300 es
 out vec2 vD; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vD = p; gl_Position = vec4(p, 1.0, 1.0); }`;
-const BACK_FS = HEAD + `in vec2 vD; out vec4 o;
+export const BACK_FS = HEAD + `in vec2 vD; out vec4 o;
 void main() { vec3 d = normalize(F.fwd.xyz + F.right.xyz * vD.x * F.right.w * F.up.w + F.up.xyz * vD.y * F.right.w); float a = noise2(vec2(d.x * 3.1 + 13.0, d.z * 3.1 + d.y * 2.0 + 9.0)), b = noise2(vec2(d.x * 7.3 + 41.0, d.z * 7.3 + d.y * 6.0 + 19.0)), m = a * 0.65 + b * 0.35, rise = smoothstep(-0.30, 0.34, d.y + (m - 0.5) * 0.45);
   vec3 c = mix(vec3(0.085, 0.098, 0.058), vec3(0.225, 0.245, 0.215), rise); c = mix(c, vec3(0.205, 0.165, 0.115), smoothstep(0.52, 0.80, noise2(vec2(d.x * 4.4 + 3.0, d.z * 4.4 + 30.0))) * (1.0 - rise) * 0.7); c *= 0.84 + 0.36 * b; float az = atan(d.x, d.z); for (int i = 0; i < 40; i++) { float h = float(i), ca = (h + h11(h * 3.1 + 2.0)) * 0.15708 - 3.14159; vec2 q = vec2(az - ca - 6.28318 * floor((az - ca) / 6.28318 + 0.5), d.y - (h11(h * 7.7) * 0.55 - 0.20)); float l = length(q) / (0.045 + 0.06 * h11(h * 5.3)); c += vec3(0.070, 0.078, 0.060) * (1.0 - smoothstep(0.86, 1.0, l)) * (0.55 + 0.45 * l * l) * (0.25 + 0.75 * h11(h * 9.1)); }
   o = vec4(tone(c * (1.0 - 0.18 * dot(vD, vD))) + (h21(floor(gl_FragCoord.xy)) - 0.5) / 255.0, 1.0); }`;
-const EMPTY = `#version 300 es
+export const EMPTY = `#version 300 es
 precision mediump float; void main() {}`;
 
 export function createCoatGL(canvas: HTMLCanvasElement, o: { max: number; seg: number; shadow: number }): Engine {

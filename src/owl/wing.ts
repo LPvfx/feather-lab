@@ -48,3 +48,24 @@ export function measure(fold: number) {
 }
 /** Bounds of every feather, for framing. */
 export function bounds(fold: number) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of wing(fold)) for (const [x, y] of [[q.x, q.y], [q.x - Math.sin(q.angle * D) * q.len, q.y - Math.cos(q.angle * D) * q.len]]) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } return { x: (a + b) / 2, y: (c + d) / 2, w: b - a + 3, h: d - c + 3 }; }
+
+/**
+ * The same feathers as fixed numbers, so they can be placed for any fold without running `wing`: root = wE*elbow + wW*wrist + wT*tip
+ * + off0 + fold*off1, angle = a0 + a1*fold + a2*fold^2, length = l0 + l1*fold. Found by fitting `wing` at 17 folds; `err` is the worst miss in cm.
+ * Order is by layer height, the order `resolve.ts` works in.
+ */
+export interface Fixed { id: string; kind: number; row: number; i: number; w: [number, number, number]; off0: [number, number]; off1: [number, number]; ang: [number, number, number]; len: [number, number] }
+export function wingFixed(): { feathers: Fixed[]; err: number } {
+  const N = 17, at = Array.from({ length: N }, (_, k) => ({ f: k / (N - 1), s: skeleton(k / (N - 1)), q: wing(k / (N - 1)).sort((a, b) => a.z - b.z) })), n = at[0].q.length, out: Fixed[] = []; let err = 0;
+  for (let j = 0; j < n; j++) {
+    const A: number[][] = Array.from({ length: 7 }, () => new Array(8).fill(0)); // normal equations for [wE, wW, wT, o0x, o0y, o1x, o1y]
+    for (const { f, s, q } of at) for (const [row, y] of [[[s.elbow[0], s.wrist[0], s.tip[0], 1, 0, f, 0], q[j].x], [[s.elbow[1], s.wrist[1], s.tip[1], 0, 1, 0, f], q[j].y]] as [number[], number][]) for (let a = 0; a < 7; a++) { for (let b = 0; b < 7; b++) A[a][b] += row[a] * row[b]; A[a][7] += row[a] * y; }
+    for (let a = 0; a < 7; a++) A[a][a] += 1e-9;
+    for (let c = 0; c < 7; c++) { let p = c; for (let r = c + 1; r < 7; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < 7; r++) if (r !== c) { const m = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= m * A[c][k]; } }
+    const x = A.map((r, i) => r[7] / r[i]), q0 = at[0].q[j], qm = at[8].q[j], q1 = at[16].q[j], a2 = 2 * (q1.angle - 2 * qm.angle + q0.angle);
+    const F: Fixed = { id: q0.id, kind: q0.kind, row: q0.row, i: q0.i, w: [x[0], x[1], x[2]], off0: [x[3], x[4]], off1: [x[5], x[6]], ang: [q0.angle, q1.angle - q0.angle - a2, a2], len: [q0.len, q1.len - q0.len] }; out.push(F);
+    for (const { f, s, q } of at) { const p = place(F, f, s); err = Math.max(err, Math.hypot(p.x - q[j].x, p.y - q[j].y), Math.abs(p.angle - q[j].angle) * 0.1, Math.abs(p.len - q[j].len)); }
+  }
+  return { feathers: out, err };
+}
+export function place(F: Fixed, f: number, s = skeleton(f)) { return { x: F.w[0] * s.elbow[0] + F.w[1] * s.wrist[0] + F.w[2] * s.tip[0] + F.off0[0] + f * F.off1[0], y: F.w[0] * s.elbow[1] + F.w[1] * s.wrist[1] + F.w[2] * s.tip[1] + F.off0[1] + f * F.off1[1], angle: F.ang[0] + f * (F.ang[1] + f * F.ang[2]), len: F.len[0] + f * F.len[1] }; }

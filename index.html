@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Feather Lab: a barn owl</title>
-<meta name="description" content="A barn owl built feather by feather in code. Watch it move from the bind pose into life.">
+<meta name="description" content="A barn owl built feather by feather in code. Watch it glide in, land and fold its wings.">
 <link rel="canonical" href="https://feathers.thebigdayplan.com/">
-<meta property="og:type" content="website"><meta property="og:title" content="Feather Lab: a barn owl"><meta property="og:description" content="A barn owl built feather by feather in code. Watch it move from the bind pose into life.">
+<meta property="og:type" content="website"><meta property="og:title" content="Feather Lab: a barn owl"><meta property="og:description" content="A barn owl built feather by feather in code. Watch it glide in, land and fold its wings.">
 <meta property="og:url" content="https://feathers.thebigdayplan.com/"><meta property="og:image" content="https://feathers.thebigdayplan.com/social.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A barn owl with a white heart-shaped face standing on a post"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5b6153"><link rel="icon" href="/icon.png" type="image/png"><link rel="apple-touch-icon" href="/icon.png">
 <style>html, body { background: #5b6153 } #dock { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(460px, calc(100vw - 24px)) } #poses { display: flex; gap: 5px }
@@ -17,16 +17,15 @@
 </head>
 <body>
 <canvas id="view" role="img" aria-label="A barn owl standing on a post"></canvas><pre id="debug" hidden></pre>
-<button id="open" type="button" aria-controls="lab" aria-expanded="false" aria-label="Compare methods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5"/></svg></button>
+<button id="open" type="button" aria-controls="lab" aria-expanded="false" aria-label="Look inside"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5"/></svg></button>
 <div id="dock"><div id="bar"><span>Bind</span><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Move from the bind pose into the chosen pose"><span>Pose</span></div>
 <div id="poses" role="group" aria-label="Pose"><button type="button" data-pose="bind">Bind</button><button type="button" data-pose="perched">Perch</button><button type="button" data-pose="ruffled">Ruffle</button><button type="button" data-pose="stretch">Stretch</button><button type="button" data-pose="mantle">Mantle</button><button type="button" data-pose="spread">Spread</button></div></div>
-<div id="lab" class="panel" role="group" aria-label="Compare methods">
-  <h2>Layers</h2><div class="row four"><button type="button" data-view="feathers">Feathers</button><button type="button" data-view="groom">Groom surface</button><button type="button" data-view="skin">Skin</button><button type="button" data-view="volumes">Volumes</button></div>
-  <h2>Keeping wing feathers apart</h2><div class="row five"><button type="button" data-method="none">Nothing</button><button type="button" data-method="layers">Layers</button><button type="button" data-method="pushout">Push-out</button><button type="button" data-method="contact">Contact</button><button type="button" data-method="both">Combined</button></div>
+<div id="lab" class="panel" role="group" aria-label="Look inside">
+  <h2>Layers</h2><div class="row three"><button type="button" data-view="feathers">Feathers</button><button type="button" data-view="groom">Groom surface</button><button type="button" data-view="skin">Skin</button></div>
   <h2>Keeping the neck full as the head turns</h2><div class="row three"><button type="button" data-skin="linear">Plain blend</button><button type="button" data-skin="dual">Dual quaternion</button><button type="button" data-skin="volume">Volume kept</button></div>
-  <p id="say2" role="status"></p><div class="row two"><button type="button" id="turn">Turn the head</button><button type="button" id="red">Crossings in red</button></div><a href="/wing">Wing on its own</a><a href="/feathers">Feather types</a>
+  <div class="row two"><button type="button" id="turn">Turn the head</button></div><a href="/wing">Wing methods compared</a><a href="/feathers">Feather types</a>
 </div>
 <div id="sorry" hidden><p>This page needs WebGPU or WebGL 2, and this browser has neither switched on. Try a current version of Safari, Chrome, Edge or Firefox.</p><p id="why"></p></div>
-<script type="module" src="/src/owl/owlpage.ts"></script>
+<script type="module" src="/src/owl/page.ts"></script>
 </body>
 </html>

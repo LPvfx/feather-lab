@@ -1,7 +1,7 @@
 import { cross, mix, norm, rng, type V3 } from '../app/math.ts';
 import { ALL_KINDS, CM } from './catalogue.ts';
 import { field, legAt, LEG_R, outward, settle } from './anatomy.ts';
-import { HEAD, discR, type Body } from './body.ts';
+import { FACE, HEAD, discR, type Body } from './body.ts';
 import { K, type Stack } from './resolve.ts';
 import { wing } from './wing.ts';
 /**
@@ -74,7 +74,7 @@ export class Coat {
   }
   /** The ruff: a tight wall of small stiff feathers round the disc, tan with a brown tip, curling back over the edge of the head. */
   ruff: { a: number; len: number; seed: number; r: number; hw: number; tint: number }[] = [];
-  private sowRuff() { const R = rng(3), kind = kindOf('ruff'); for (let r = 0; r < 3; r++) for (let i = 0; i < 170; i++) this.ruff.push({ a: (i + r / 3 + 0.4 * (R() - 0.5)) / 170 * 6.2832, len: 1.15 + 0.25 * R(), seed: R(), r, hw: wide(kind), tint: 0 }); }
+  private sowRuff() { const R = rng(3), kind = kindOf('ruff'); for (let r = 0; r < 2; r++) for (let i = 0; i < 150; i++) this.ruff.push({ a: (i + r / 2 + 0.4 * (R() - 0.5)) / 150 * 6.2832, len: 0.62 + 0.14 * R(), seed: R(), r, hw: wide(kind), tint: 0 }); }
   /** Leg feathers sit on the joined surface of belly and thigh, so they start on the belly itself and there is no seam to hide. */
   private sowLegs() { const R = rng(5), kind = kindOf('leg'), rows = 22; for (const side of [1, -1]) for (let r = 0; r < rows; r++) { const t0 = mix(-0.02, 0.95, r / (rows - 1)), n = Math.round(mix(26, 11, Math.pow(r / rows, 0.7))); for (let i = 0; i < n; i++) {
     const a = (i + 0.5 * (r & 1) + 0.6 * (R() - 0.5)) / n * 6.2832, t1 = t0 + 0.04 * (R() - 0.5), len = mix(3.3, 1.0, sm(0.1, 0.9, t0)) * (0.8 + 0.4 * R()), p: V3[] = [], nn: V3[] = [], twist = 0.25 * (R() - 0.5), shag = (0.8 + 0.7 * R()) * (1 + 0.7 * sm(0.2, 1, -Math.cos(a)) * sm(0.35, 0.7, t0)); // longer fringe behind the shank
@@ -110,9 +110,9 @@ export class Coat {
         for (let k = 0; k < 4; k++) { const g = k * keep, i = Math.min(2, Math.floor(g)), t = g - i, x = k / 3 * s.len; body.sample(s.u[i] + (s.u[i + 1] - s.u[i]) * t, s.v[i] + (s.v[i + 1] - s.v[i]) * t, s.base + s.pitch * puff * x * (1 - 0.10 * x / s.len), S, 0, 0.35 + 0.65 * k / 3); point(o, k, S[0], S[1], S[2]); if (k !== 2) normal(q, k === 0 ? 0 : k === 1 ? 2 : 1, [S[3], S[4], S[5]]); if (k) L += Math.hypot(f[o + k * 4] - f[o + k * 4 - 4], f[o + k * 4 + 1] - f[o + k * 4 - 3], f[o + k * 4 + 2] - f[o + k * 4 - 2]); }
         const over = L / (s.len * CM); if (over < 1.15) break; keep /= over; } // skin stretches as the neck turns, feathers do not: stop short along the skin instead
     }
-    const toWorld = (x: number, y: number, z: number): V3 => body.onHead([HEAD[0] + x, HEAD[1] + y, HEAD[2] + z]);
-    if (!part.head) this.count += this.disc.length + this.ruff.length; else { for (const s of this.disc) { const o = this.put(s.kind, s.len, s.hw, s.seed, 0.05, s.tint, 0, 0), q = (this.count - 1) * PF; for (let k = 0; k < 4; k++) { const t = k / 3 * s.len, x = s.x + s.dx * t, y = s.y + s.dy * t, z = dish(x, y) + 0.04 + 0.07 * t * (1 + 1.5 * rig.ruffle), e = 0.15, n = norm([-(dish(x + e, y) - dish(x - e, y)) / (2 * e), -(dish(x, y + e) - dish(x, y - e)) / (2 * e), 1]), p = toWorld(x, y, z); point(o, k, ...p); if (k !== 2) normal(q, k === 0 ? 0 : k === 1 ? 2 : 1, body.onHead(n, true)); } }
-    for (const s of this.ruff) { const kd = kindOf('ruff'), o = this.put(kd, s.len, s.hw, s.seed, 0.05, s.tint, 0, 0), q = (this.count - 1) * PF, R0 = discR(s.a), sx = Math.sin(s.a), cy = Math.cos(s.a); for (let k = 0; k < 4; k++) { const t = k / 3, r = R0 * (1.075 - 0.105 * t) + 0.07 * s.r * (1 - t), z = -0.55 + 0.98 * Math.sin(t * 1.5708) + 0.04 * s.r, p = toWorld(sx * r, cy * r, z), an = 0.9 - 0.5 * t, n = body.onHead(norm([sx * Math.sin(an), cy * Math.sin(an), Math.cos(an)]), true); point(o, k, ...p); if (k !== 2) normal(q, k === 0 ? 0 : k === 1 ? 2 : 1, n); } }
+    const toWorld = (x: number, y: number, z: number): V3 => body.onHead([HEAD[0] + x * FACE, HEAD[1] + y * FACE, HEAD[2] + z * FACE]);
+    if (!part.head) this.count += this.disc.length + this.ruff.length; else { for (const s of this.disc) { const o = this.put(s.kind, s.len * FACE, s.hw * FACE, s.seed, 0.05, s.tint, 0, 0), q = (this.count - 1) * PF; for (let k = 0; k < 4; k++) { const t = k / 3 * s.len, x = s.x + s.dx * t, y = s.y + s.dy * t, z = dish(x, y) + 0.04 + 0.07 * t * (1 + 1.5 * rig.ruffle), e = 0.15, n = norm([-(dish(x + e, y) - dish(x - e, y)) / (2 * e), -(dish(x, y + e) - dish(x, y - e)) / (2 * e), 1]), p = toWorld(x, y, z); point(o, k, ...p); if (k !== 2) normal(q, k === 0 ? 0 : k === 1 ? 2 : 1, body.onHead(n, true)); } }
+    for (const s of this.ruff) { const kd = kindOf('ruff'), o = this.put(kd, s.len, s.hw, s.seed, 0.05, s.tint, 0, 0), q = (this.count - 1) * PF, R0 = discR(s.a), sx = Math.sin(s.a), cy = Math.cos(s.a); for (let k = 0; k < 4; k++) { const t = k / 3, r = R0 * (1.045 - 0.065 * t) + 0.05 * s.r * (1 - t), z = -0.30 + 0.62 * Math.sin(t * 1.5708) + 0.03 * s.r, p = toWorld(sx * r, cy * r, z), an = 0.9 - 0.5 * t, n = body.onHead(norm([sx * Math.sin(an), cy * Math.sin(an), Math.cos(an)]), true); point(o, k, ...p); if (k !== 2) normal(q, k === 0 ? 0 : k === 1 ? 2 : 1, n); } }
     }
     if (!part.rest) { this.count += 12 + this.legs.length + this.bridges.length * 2; return; }
     // tail: twelve feathers stacked from the middle pair down

@@ -1,6 +1,6 @@
 import { add, cross, mix, mul, norm, sub, type V3 } from '../app/math.ts';
 import { CM } from './catalogue.ts';
-import { HEAD, NU, NV, discR, type Body } from './body.ts';
+import { FACE, HEAD, NU, NV, discR, type Body } from './body.ts';
 import { EYE, LEGS, bend, dish, wingBend, type Rig } from './coat.ts';
 import { LEG_R, legAt, settle } from './anatomy.ts';
 import { skeleton } from './wing.ts';
@@ -28,16 +28,16 @@ export function still(): Float32Array {
   const R = (b: number, y: number) => 6.6 * (1 + 0.035 * Math.sin(b * TAU * 3 + 1) + 0.02 * Math.sin(b * TAU * 7 + y * 0.3) + 0.012 * Math.sin(b * TAU * 17)); M.sheet(26, 72, (a, b) => { const y = -a * 46, e = Math.exp(y * 2.2); return [Math.cos(b * TAU) * (R(b, y) - 0.5 * e), y - 0.02, Math.sin(b * TAU) * (R(b, y) - 0.5 * e) + 0.6]; }, () => [0.27, 0.25, 0.215], 3, -1);
   M.sheet(10, 72, (a, b) => { const r = Math.max(a, 1e-3) * (R(b, 0) - 0.5); return [Math.cos(b * TAU) * r, 0.10 * (1 - a * a) + 0.05 * Math.sin(b * TAU * 2 + a * 9) * a, Math.sin(b * TAU) * r + 0.6]; }, () => [0.27, 0.235, 0.19], 3, -1); return new Float32Array(M.a);
 }
-/** Parts carried by the head. `lid` closes the eyes from above, 0 open to 1 shut. */
-export function face(body: Body, lid: number): Float32Array {
-  const M = new Mesh(), to = (p: V3): V3 => body.onHead([HEAD[0] + p[0], HEAD[1] + p[1], HEAD[2] + p[2]]), white = [0.86, 0.83, 0.77];
+/** Parts carried by the head. `lid` closes the eyes from above, 0 open to 1 shut. Built shut with `lidMat` 8, the shader draws as much of the lid as the frame asks for. */
+export function face(body: Body, lid: number, lidMat = 0): Float32Array {
+  const M = new Mesh(), to = (p: V3): V3 => body.onHead([HEAD[0] + p[0] * FACE, HEAD[1] + p[1] * FACE, HEAD[2] + p[2] * FACE]), white = [0.86, 0.83, 0.77];
   const DN = 20, DM = 60, dp = (i: number, j: number): [number, number] => { const t = j / DM * TAU, r = Math.max(i / DN, 1e-3) * discR(t) * 0.975; return [Math.sin(t) * r, Math.cos(t) * r]; };
   for (let i = 0; i < DN; i++) for (let j = 0; j < DM; j++) for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { const [x, y] = dp(i + p, j + q), e = 0.12, n = norm([-(dish(x + e, y) - dish(x - e, y)) / (2 * e), -(dish(x, y + e) - dish(x, y - e)) / (2 * e), 1]); M.vert(to([x, y, dish(x, y) - 0.02]), body.onHead(n, true), [1, 1, 1], 6, x, y); }
   for (const s of [1, -1]) { const n = norm([s * 0.30, 0.02, 1] as V3), z = dish(EYE.x * s, EYE.y), c: V3 = [EYE.x * s, EYE.y, z - 0.42], a = norm(cross([0, 1, 0], n)), b = cross(n, a), fw = body.onHead(n, true);
     M.sheet(12, 24, (u, v) => { const t = u * Math.PI * 0.56, k = v * TAU, q = Math.sin(t) * EYE.r; return to(add(c, add(mul(n, Math.cos(t) * EYE.r), add(mul(a, q * Math.cos(k)), mul(b, q * Math.sin(k)))))); }, () => [0.012, 0.007, 0.005], 2, 1, (m) => m[0] * fw[0] + m[1] * fw[1] + m[2] * fw[2]);
     // lids: a rim round the eye, and a pale skin that slides down over it
     const rim = (v: number) => add(c, add(mul(n, EYE.r * 0.52), add(mul(a, Math.cos(v * TAU) * EYE.r * 0.90), mul(b, Math.sin(v * TAU) * EYE.r * 0.86)))); M.sheet(28, 8, (u, v) => { const o = norm(sub(rim(u), add(c, mul(n, EYE.r * 0.52)))), t = v * TAU; return to(add(rim(u), mul(add(mul(o, Math.cos(t)), mul(n, Math.sin(t))), 0.09))); }, () => [0.075, 0.045, 0.034], 0, -1);
-    if (lid > 0.01) M.sheet(10, 20, (u, v) => { const el = mix(1.35, mix(1.2, -1.15, lid), u), az = (v - 0.5) * 2.7, r = EYE.r * 1.05, q = Math.cos(el); return to(add(c, add(mul(n, q * Math.cos(az) * r), add(mul(a, q * Math.sin(az) * r), mul(b, Math.sin(el) * r))))); }, () => [0.52, 0.42, 0.36], 0, -1); }
+    if (lid > 0.01) M.sheet(10, 20, (u, v) => { const el = mix(1.35, mix(1.2, -1.15, lid), u), az = (v - 0.5) * 2.7, r = EYE.r * 1.05, q = Math.cos(el); return to(add(c, add(mul(n, q * Math.cos(az) * r), add(mul(a, q * Math.sin(az) * r), mul(b, Math.sin(el) * r))))); }, () => [0.52, 0.42, 0.36], lidMat, -1); }
   // bill: mostly buried in feathers, only the hook shows
   const z = dish(0, -2.1), top: V3 = [0, -1.75, dish(0, -1.75) - 0.35]; M.tube((t) => to(curveTo(top, [0, -2.35, z + 0.50], [0, -3.25, z - 0.15])(t)), (t) => 0.46 * Math.pow(1 - t, 0.62) + 0.02, (t) => [mix(0.62, 0.50, t), mix(0.46, 0.36, t), mix(0.38, 0.27, t)], 1, 16, 14, 1.15);
   M.tube((t) => to(curveTo([0, -2.0, z - 0.25], [0, -2.7, z - 0.05], [0, -3.0, z - 0.32])(t)), (t) => 0.32 * Math.pow(1 - t, 0.6) + 0.02, () => [0.46, 0.33, 0.27], 1, 8, 10); return new Float32Array(M.a);

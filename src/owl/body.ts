@@ -16,9 +16,11 @@ export type Skinning = 'linear' | 'dual' | 'volume';
 export const NU = 64, NV = 48;
 const D = Math.PI / 180;
 export const PIVOT: V3 = [0, 21.9, 2.3], HEAD: V3 = [0, 25.6, 6.0];
-/** Outline of the facial disc: nearly round, with the notch between the brows. Angle from straight up. */
+/** Outline of the facial disc: a heart, widest above the eyes, notched between the brows, narrowing to the chin. Angle from straight up. */
 export const discR = (a: number) => { const t = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / D; return DISC(t); };
-const DISC = curve([[0, 4.0], [10, 4.35], [28, 4.95], [55, 5.0], [85, 4.85], [120, 4.65], [150, 4.45], [180, 4.35]]);
+const DISC = curve([[0, 4.2], [12, 4.8], [30, 5.1], [55, 4.9], [85, 4.55], [115, 4.4], [150, 4.7], [180, 5.2]]);
+/** The face is laid out in its own units and drawn this much smaller: the disc is about 9 cm across and 10 cm tall, filling the front of the head. */
+export const FACE = 0.94;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Share of the head bone: nothing on the chest, all of it from the back of the skull forward. */
 export const headShare = (u: number) => smooth(0.40, 0.80, u);
@@ -44,7 +46,7 @@ export class Body {
   rest: number[]; neck = 1; pinch = 1; private area0: number[];
   constructor() {
     for (let i = 0; i <= NU; i++) { const u = i / NU, [z, y, tilt, a, back, front] = RING_AT.map((f) => f(u)), t = tilt * D, rim = smooth(0.82, 0.94, u);
-      for (let j = 0; j <= NV; j++) { const v = j / NV * 2 * Math.PI, c = Math.cos(v), s = Math.sin(v), b = mix(back, front, (1 - c) / 2), R = discR(v), q = 1 / Math.sqrt((s / a) ** 2 + (c / b) ** 2) * (1 - rim) + (R + 0.06 + 0.60 * Math.cos(1.5708 * smooth(0.93, 1, u))) * rim, X = s * q, U = c * q; this.bind.set([X, y + U * Math.cos(t), z - U * Math.sin(t)], (i * W + j) * 3); } }
+      for (let j = 0; j <= NV; j++) { const v = j / NV * 2 * Math.PI, c = Math.cos(v), s = Math.sin(v), b = mix(back, front, (1 - c) / 2), R = discR(v) * FACE, q = 1 / Math.sqrt((s / a) ** 2 + (c / b) ** 2) * (1 - rim) + (R + 0.06 + 0.60 * Math.cos(1.5708 * smooth(0.93, 1, u))) * rim, X = s * q, U = c * q; this.bind.set([X, y + U * Math.cos(t), z - U * Math.sin(t)], (i * W + j) * 3); } }
     // thighs and belly run together: move the lower trunk out onto the joined volumes, then even the mesh out
     for (let i = 2; i <= NU * 0.46; i++) for (let j = 0; j <= NV; j++) { const k = (i * W + j) * 3, q = settle([this.bind[k], this.bind[k + 1], this.bind[k + 2]]), w = 1 - smooth(0.36, 0.46, i / NU); for (let c = 0; c < 3; c++) this.bind[k + c] = mix(this.bind[k + c], q[c], w); }
     this.relax(this.bind, 5, 2, Math.floor(NU * 0.5)); this.p.set(this.bind); this.normals(); this.rest = this.slices(this.bind); this.area0 = this.areas(this.bind);

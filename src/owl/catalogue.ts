@@ -33,7 +33,7 @@ export const KINDS: Kind[] = [
   K('scap', 'Scapular', 7, 1.2, 1.25, { peak: 0.42, tip: 0.5, fringe: 0.6, barb: 0.55, pepper: 1.25, dot: 1, down: 0.42 }),
   K('back', 'Back', 5, 0.9, 0.9, { peak: 0.42, tip: 0.45, fringe: 0.55, barb: 0.5, pepper: 0.9, dot: 1, down: 0.5 }),
   K('breast', 'Breast', 5, 1.0, 1.0, { peak: 0.45, tip: 0.35, fringe: 1.0, barb: 0.40, perCm: 20, pepper: 0, dot: 0.4, down: 0.5, tone: 'white', loose: 0.6 }),
-  K('ruff', 'Ruff', 1.5, 0.20, 0.20, { peak: 0.6, tip: 0.6, fringe: 0.06, barb: 0.42, perCm: 46, pepper: 0, down: 0.15, tone: 'ruff' }),
+  K('ruff', 'Ruff', 0.7, 0.16, 0.16, { peak: 0.6, tip: 0.6, fringe: 0.06, barb: 0.42, perCm: 46, pepper: 0, down: 0.15, tone: 'ruff' }),
   K('disc', 'Facial disc', 1.8, 0.30, 0.30, { peak: 0.5, tip: 0.3, fringe: 0.5, barb: 0.26, perCm: 34, pepper: 0, down: 0.05, tone: 'edge' }),
   K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
 ];
