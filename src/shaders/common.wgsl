@@ -177,7 +177,7 @@ fn pattern(f: Feather, v: Vane, s: f32, x: f32, L: f32, W: f32, px: f32, r0: vec
   return c;
 }
 
-fn tone(c: vec3f) -> vec3f { let x: vec3f = c * 0.92; let y: vec3f = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); return pow(clamp(y, vec3f(0.0), vec3f(1.0)), vec3f(0.4545)); }
+fn tone(c: vec3f) -> vec3f { let x: vec3f = c * 0.80; let y: vec3f = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); return pow(clamp(y, vec3f(0.0), vec3f(1.0)), vec3f(0.4545)); }
 fn skyLight(d: vec3f) -> vec3f { return mix(F.ground.xyz, F.sky.xyz, smoothstep(-0.7, 0.8, d.y)); }
 /** Light on a vane: barbs scatter like fibres (after Marschner, and Padron-Griffe's surface model), barbules add the coloured film. */
 fn shade(p: vec3f, n0: vec3f, t0: vec3f, f: Feather, v: Vane, s: f32, x: f32, alb: vec3f, r4: vec4f, sh: f32, lift: f32) -> vec3f {

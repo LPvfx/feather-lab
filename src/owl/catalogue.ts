@@ -47,7 +47,7 @@ export const ALL_KINDS = [...KINDS, EDGE, CROWN, LEG];
 export const WING_KINDS = KINDS.map((k) => (k.id === 'disc' ? EDGE : k));
 export const kind = (id: string) => WING_KINDS.findIndex((k) => k.id === id);
 const lin = (h: string) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
-const TONES = { gold: ['#ddd2c0', '#b57c40', '#97774f'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#b8884e', '#4a2c16'], crown: ['#cba36c', '#c9995c', '#c39a68'], edge: ['#b98a55', '#b98a55', '#9c8260'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
+const TONES = { gold: ['#ddd2c0', '#ba7a36', '#9c7240'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#b8884e', '#4a2c16'], crown: ['#f0cd8e', '#ecc079', '#e2b878'], edge: ['#b98a55', '#b98a55', '#9c8260'], tail: ['#e0d8ca', '#b9853f', '#a57f4c'] } as const;
 /** Packed for `kinds` in plume.wgsl: five vec4s each. */
 export function packKinds(kinds = KINDS): Float32Array {
   const o = new Float32Array(20 * 20);
