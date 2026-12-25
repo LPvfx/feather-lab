@@ -49,11 +49,13 @@ There are no runtime dependencies and no downloaded assets. The site is a static
 
 **The shoulder.** The flat wing is carried by a real shoulder: roll about the body's axis, sweep and twist. To fold away, elbow and wrist close, the shoulder rolls the wing down, and the wing then wraps round the body as a cylinder. Anything still inside the body volume is pushed out along the volume's slope, after the height-field idea in [6].
 
-**Movement.** Each joint has its own keys (`src/owl/moves.ts`). A landing flares the wings, swings the legs forward, plants the feet, lets the knees give, and only then folds. One standing pose goes straight to another. Going back to bind plays the landing backwards. Feather angles follow the fold [4]. Wing feathers trail behind a moving wing on a spring.
+**Movement.** Each joint has its own keys (`src/owl/moves.ts`). The owl starts 1.3 m short of the post and below it, swoops up, pitches up sharply to brake, swings its legs forward, plants its feet and lets the knees give [13]. The wings close while still raised and are then lowered onto the flank. One standing pose goes straight to another with the joints in order: a wing lifts off the body before it opens, and folds before it seats. Going back to bind plays the landing backwards. Feather angles follow the fold [4]. Wing feathers trail behind a moving wing on a spring.
 
 **The vane.** Barbs are not geometry. The fragment shader works out which barb each pixel belongs to, and from that draws shading, loose fringes, down, bars, mottle and spots (`src/shaders/plume.wgsl`). Sizes come from measurements of barn owl feathers where they exist [3], and `src/owl/catalogue.ts` says which are measured and which are estimated.
 
 **Light and colour.** Soft daylight under trees: a weak sun, a pale sky and green from the ground. One sheet holds two depth pictures, from the sun and from straight above; the second gives each point the share of sky it can see. Colours were set against patches measured in a photograph [5]. On the folded wing the photograph reads 168, 140, 94 and the page 183, 141, 74.
+
+**Cost.** The backdrop is painted once into a picture of all directions and looked up after that. Body feathers are drawn outermost first so hidden pixels can be skipped. Phones take fewer shadow samples.
 
 **Fallback.** Without WebGPU the page uses WebGL2. Posing and colouring are the same source, translated to GLSL when the page loads. Feather data is read from float textures.
 
@@ -81,6 +83,7 @@ The wing page keeps the earlier comparison of five ways to stop wing feathers cr
 - Built on a machine with no GPU. **The frame rate on a phone has not been measured.** Posing no longer costs page time, but every feather pixel is still worked out in the fragment shader, which is the likely cost on a phone.
 - Wing against body is handled by the wrap and the push-out and is not counted. Crossings are counted only on the wing page.
 - Bone lengths, body proportions, feather angles and the timing of every move are estimates. No move was timed against footage.
+- Each wing has an arm inside it but is otherwise a thin sheet, and nothing stops a stretched wing crossing the tail.
 - The face is felt drawn on a mesh, not separate feathers, and is flatter than a real one.
 - Next to the photograph, coverts are larger and fewer, their edges harder, and the mottle coarser.
 - The legs are shorter than a real barn owl's. The underside of the wing has no coverts of its own.
@@ -100,6 +103,7 @@ The wing page keeps the earlier comparison of five ways to stop wing feathers cr
 10. Howard H.V. (2011). [Group based rigging of realistically feathered wings](https://core.ac.uk/download/4315201.pdf). Texas A&M University thesis. The bird is modelled flying, with the wing open by default. This is why the bind pose is a glide.
 11. [Watch the Birdy](https://www.creativebloq.com/animation/watch-birdy-8079486), Creative Bloq. A bird rigging tutorial: build the wing in a neutral position, neither raised nor lowered.
 12. Pixar (2026). [SIGGRAPH Talk on the birds of Hoppers](https://research.pixar.com/docs/2026.SiggraphTalks.PCB.pdf). A skin surface and a silhouette surface bound the feather volume. The groom surface here plays the part of the second.
+13. KleinHeerenbrink M. et al. (2022). [Optimization of avian perching manoeuvres](https://link.springer.com/10.1038/s41586-022-04861-4). *Nature* 607. Larger birds swoop up to a perch and pitch up rapidly at the end. Read in abstract.
 
 ## Licence
 
