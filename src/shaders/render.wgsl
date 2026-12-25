@@ -74,3 +74,17 @@ struct BO { @builtin(position) pos: vec4f, @location(0) d: vec2f, @location(1) @
   o.pos = F.vp * vec4f(at + F.right.xyz * (w.x + sway) + F.up.xyz * w.y, 1.0); return o;
 }
 @fragment fn leafFS(o: BO) -> @location(0) vec4f { let w = 1.0 - pow(abs(o.d.x), 2.2); let a = smoothstep(1.0, 0.25, length(vec2f(o.d.x, o.d.y / max(w, 0.15)))) * 0.80; let c = tone(mix(vec3f(0.05, 0.09, 0.025), vec3f(0.22, 0.30, 0.07), 0.5 + 0.5 * o.d.y) * (F.sunCol.xyz * 0.45 + F.sky.xyz * 0.4)); return vec4f(c * a, a); }
+
+// ---- owl feathers by type
+fn kindRow(i: u32) -> KindRow { let r = i * 5u; return KindRow(regions[r], regions[r + 1u], regions[r + 2u], regions[r + 3u], regions[r + 4u]); }
+fn plumeAt(i: u32, at: vec2f, pad: f32) -> FO { let f = feathers[i]; let sx = vec2f(at.x - sin(at.x * 6.28318) * 0.115, at.y); // more triangles where the outline turns, at root and tip
+  let k = kindRow(u32(f.e.x)); let side = select(-1.0, 1.0, sx.y > 0.0); let hand = select(1.0, -1.0, f.d.y < 0.0);
+  let w = (vaneWidth(k, sx.x, side * hand) + pad * f.b.x) * abs(sx.y); return featherVert(i, vec2f(sx.x, side * w / f.b.y)); }
+@vertex fn plumeVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = plumeAt(i, sx, 0.012); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
+@vertex fn plumeShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f { return F.svp * vec4f(plumeAt(i, vec2f(sx.x, sx.y * 0.93), 0.0).p, 1.0); }
+@fragment fn plumeFS(o: FO) -> @location(0) vec4f {
+  let f = feathers[o.id]; let k = kindRow(u32(f.e.x)); let L = o.size.x; let xw = o.sx.y * o.size.y; let g1 = vec2f(dpdx(o.sx.x), dpdy(o.sx.x)) * L; let g2 = vec2f(dpdx(xw), dpdy(xw)); let px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6);
+  let hand = select(1.0, -1.0, f.d.y < 0.0); let side = select(-1.0, 1.0, xw > 0.0) * hand; let ax = abs(xw); let v = plume(k, o.sx.x, ax, side, L, f.d.z, f.d.w, f.c.z, o.st.x, px); if (v.cover < 0.04) { discard; }
+  let alb = plumeColour(k, v, o.sx.x, ax, side, L, f.c.z, px); return vec4f(tone(plumeShade(o.p, o.n, o.t, side * hand, f.d.z, v, o.sx.x, alb, shadow(o.p, normalize(o.n)), o.st.y)), v.cover);
+}
+@fragment fn sheetFS(o: BO) -> @location(0) vec4f { let g = h21(floor(o.pos.xy)) - 0.5; return vec4f(vec3f(0.235, 0.245, 0.25) * (1.0 - 0.16 * dot(o.d, o.d)) + g / 255.0, 1.0); }

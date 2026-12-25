@@ -8,6 +8,10 @@ A bird you can groom with your finger. Every feather is separate, grown by code 
 
 *Both images are rendered by the site's own WebGPU code.*
 
+## In progress: one barn owl
+
+The project is moving to a single, more realistic barn owl. The first stage is a [specimen sheet](https://feathers.thebigdayplan.com/feathers.html) of sixteen feather types at true relative size (`src/owl/catalogue.ts`, `src/shaders/plume.wgsl`). Each entry says which sizes were measured and which are estimated. The sheet needs WebGPU. The earlier four-bird version is at commit `a1e1657`.
+
 ## Controls
 
 | | Touch | Mouse |
@@ -96,6 +100,10 @@ The starling's streakiness now matches the photograph, though it is still bright
 8. Photograph, [Sturnus vulgaris, Toulouse](https://commons.wikimedia.org/wiki/File:Toulouse_-_Sturnus_vulgaris_-_2012-02-26_-_3.jpg), Wikimedia Commons. Reference only.
 9. Photograph, [Garrulus glandarius](https://commons.wikimedia.org/wiki/File:Garrulus_glandarius_1_Luc_Viatour.jpg) by Luc Viatour, Wikimedia Commons. Reference only.
 10. Photograph, [Ruffled nuthatch](https://commons.wikimedia.org/wiki/File:Ruffled_nuthatch_(26545310646).jpg), Wikimedia Commons. How plumage parts to show dark down. Reference only.
+
+11. Bachmann T. et al. (2007). [Morphometric characterisation of wing feathers of the barn owl and the pigeon](https://doi.org/10.1186/1742-9994-4-23). *Frontiers in Zoology* 4:23. Feather length, vane areas and asymmetry, barb density, fringes.
+12. Matloff L.Y. et al. (2020). [How flight feathers stick together to form a continuous morphing wing](https://doi.org/10.1126/science.aaz3358). *Science* 367. Feather angle follows wrist angle; for the wing, next. Read in abstract and summaries.
+13. Photograph, ['Tutoke'](https://commons.wikimedia.org/wiki/File:%27Tutoke%27_-_geograph.org.uk_-_2532332.jpg), Wikimedia Commons. Barn owl proportions. Reference only.
 
 ## Licence
 

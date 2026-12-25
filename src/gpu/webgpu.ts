@@ -1,10 +1,11 @@
 import common from '../shaders/common.wgsl?raw';
 import simSrc from '../shaders/sim.wgsl?raw';
+import plumeSrc from '../shaders/plume.wgsl?raw';
 import renderSrc from '../shaders/render.wgsl?raw';
 import { FRAME_WORDS, F, POSE_FLOATS, SOLID_FLOATS, skinIndex, strip, type Engine } from './frame';
 import { FEATHER_FLOATS } from '../bird/plumage';
 
-export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; seg: number; shadow: number }): Promise<Engine> {
+export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; seg: number; shadow: number; sheet?: boolean }): Promise<Engine> {
   if (!navigator.gpu) throw new Error('not available');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (!adapter) throw new Error('no adapter');
   const timing = adapter.features.has('timestamp-query') && !/apple/i.test(adapter.info.vendor); // iPhone reports nonsense across passes
@@ -30,7 +31,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
     ...[2, 3].map((binding) => ({ binding, visibility: VF, buffer: { type: 'read-only-storage' as const } })), { binding: 4, visibility: VF, buffer: { type: 'uniform' } }] });
   const shBGL = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } }] });
   const shadowT = device.createTexture({ size: [o.shadow, o.shadow], format: 'depth32float', usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING }), shadowV = shadowT.createView();
-  const sm = device.createShaderModule({ code: common + simSrc }), rm = device.createShaderModule({ code: common + renderSrc });
+  const sm = device.createShaderModule({ code: common + simSrc }), rm = device.createShaderModule({ code: common + plumeSrc + renderSrc });
   const mainPL = device.createPipelineLayout({ bindGroupLayouts: [drawBGL, shBGL] }), shPL = device.createPipelineLayout({ bindGroupLayouts: [drawBGL] });
   const v2: GPUVertexBufferLayout = { arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] };
   const vs: GPUVertexBufferLayout = { arrayStride: SOLID_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }, { shaderLocation: 3, offset: 40, format: 'float32x2' }] };
@@ -43,8 +44,8 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
   device.pushErrorScope('validation');
   const [pSim, pFeather, pSkin, pSolid, pBack, pLeaf, sFeather, sSkin, sSolid] = await Promise.all([
     device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [simBGL] }), compute: { module: sm, entryPoint: 'main' } }),
-    main('featherVS', 'featherFS', { buf: v2, a2c: true }), main('skinVS', 'skinFS'), main('solidVS', 'solidFS', { buf: vs }), main('backVS', 'backFS', { far: true }), main('leafVS', 'leafFS', { depth: false, blend: true, strip: true }),
-    shad('featherShadowVS', null, v2), shad('skinShadowVS', null), shad('solidShadowVS', null, { ...vs, attributes: [(vs.attributes as GPUVertexAttribute[])[0]] })]);
+    main(o.sheet ? 'plumeVS' : 'featherVS', o.sheet ? 'plumeFS' : 'featherFS', { buf: v2, a2c: true }), main('skinVS', 'skinFS'), main('solidVS', 'solidFS', { buf: vs }), main('backVS', o.sheet ? 'sheetFS' : 'backFS', { far: true }), main('leafVS', 'leafFS', { depth: false, blend: true, strip: true }),
+    shad(o.sheet ? 'plumeShadowVS' : 'featherShadowVS', null, v2), shad('skinShadowVS', null), shad('solidShadowVS', null, { ...vs, attributes: [(vs.attributes as GPUVertexAttribute[])[0]] })]);
   const err = await device.popErrorScope(); if (err) { device.destroy(); throw new Error(err.message); }
   const B = (buffer: GPUBuffer, size?: number) => ({ buffer, size });
   const bg = (layout: GPUBindGroupLayout, r: GPUBindingResource[]) => device.createBindGroup({ layout, entries: r.map((resource, binding) => ({ binding, resource })) });
@@ -73,14 +74,14 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
       if (n) { const c = e.beginComputePass(qs ? { timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 0 } } : undefined); c.setPipeline(pSim); for (let i = 0; i < n; i++) { c.setBindGroup(0, simBG[cur], [STRIDE * (i + 1)]); c.dispatchWorkgroups(Math.ceil(count / 64)); cur = 1 - cur; } c.end(); }
       if (draw) {
         const s = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: shadowV, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } }); s.setBindGroup(0, drawBG[cur]);
-        s.setPipeline(sSkin); s.setIndexBuffer(siB, 'uint16'); s.drawIndexed(si.length); if (solidN) { s.setPipeline(sSolid); s.setVertexBuffer(0, solid); s.draw(solidN); }
+        if (!o.sheet) { s.setPipeline(sSkin); s.setIndexBuffer(siB, 'uint16'); s.drawIndexed(si.length); } if (solidN) { s.setPipeline(sSolid); s.setVertexBuffer(0, solid); s.draw(solidN); }
         s.setPipeline(sFeather); s.setVertexBuffer(0, stV); s.setIndexBuffer(stI, 'uint16'); s.drawIndexed(st.i.length, count); s.end();
         const m = e.beginRenderPass({ colorAttachments: [{ view: msaa!.createView(), resolveTarget: (shot ?? ctx.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'discard' }], depthStencilAttachment: { view: depth!.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 }, ...(qs && n ? { timestampWrites: { querySet: qs, endOfPassWriteIndex: 1 } } : {}) });
         m.setBindGroup(0, drawBG[cur]); m.setBindGroup(1, shBG);
         // nearest and solid first, the background last, so hidden pixels are rejected before they are shaded
-        m.setPipeline(pSkin); m.setIndexBuffer(siB, 'uint16'); m.drawIndexed(si.length); if (solidN) { m.setPipeline(pSolid); m.setVertexBuffer(0, solid); m.draw(solidN); }
+        if (!o.sheet) { m.setPipeline(pSkin); m.setIndexBuffer(siB, 'uint16'); m.drawIndexed(si.length); } if (solidN) { m.setPipeline(pSolid); m.setVertexBuffer(0, solid); m.draw(solidN); }
         m.setPipeline(pFeather); m.setVertexBuffer(0, stV); m.setIndexBuffer(stI, 'uint16'); m.drawIndexed(st.i.length, count); m.setPipeline(pBack); m.draw(3);
-        m.setPipeline(pLeaf); m.draw(4, 4); m.end();
+        if (!o.sheet) { m.setPipeline(pLeaf); m.draw(4, 4); } m.end();
       }
       const q = draw && n ? ring.find((x) => !x.busy) : undefined; if (q) { e.resolveQuerySet(qs!, 0, 2, qb!, 0); e.copyBufferToBuffer(qb!, 0, q.b, 0, 16); }
       device.queue.submit([e.finish()]);

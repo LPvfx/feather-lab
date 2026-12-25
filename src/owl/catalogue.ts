@@ -1,0 +1,47 @@
+/**
+ * Every kind of feather on a barn owl, in centimetres.
+ * "measured" values are from Bachmann et al. 2007, Frontiers in Zoology 4:23 (Tyto alba pratincola). The rest are estimates
+ * chosen to sit between them and to match photographs, and are marked as such.
+ */
+export const CM = 1 / 44; // world units per centimetre
+export interface Kind {
+  id: string; name: string; len: number;
+  out: number; inn: number;       // mean width of the outer (leading) and inner (trailing) vane
+  peak: number;                   // where along the feather the inner vane is widest
+  tip: number;                    // 0 pointed .. 1 square
+  fringe: number;                 // free barb ends at the inner margin, cm
+  barb: number; perCm: number;    // barb angle (radians) and density
+  down: number;                   // share of the feather that is loose down
+  bars: number; pepper: number; dot: number; // cross bars, grey pencilling, tip spot (1 dark with white centre, 0.4 small dark fleck)
+  white: number;                  // how far white spreads over the inner vane from the base
+  tone: 'gold' | 'white' | 'ruff' | 'tail';
+  basis: string;
+}
+const K = (id: string, name: string, len: number, out: number, inn: number, o: Partial<Kind>): Kind => ({ id, name, len, out, inn, peak: 0.6, tip: 0.5, fringe: 0.35, barb: 0.62, perCm: 28.5, down: 0.08, bars: 0, pepper: 0.5, dot: 0, white: 0, tone: 'gold', basis: 'estimated', ...o });
+export const KINDS: Kind[] = [
+  K('p10', 'Primary 10', 24.5, 0.47, 2.37, { peak: 0.7, tip: 0.30, fringe: 0.345, barb: 0.50, perCm: 33.3, bars: 5, pepper: 0.45, white: 0.75, down: 0.04, basis: 'length, vane areas, peak, fringe and barb density measured' }),
+  K('p5', 'Primary 5', 22, 0.85, 2.7, { peak: 0.68, tip: 0.42, fringe: 0.30, barb: 0.52, bars: 5, pepper: 0.5, white: 0.7, down: 0.05, basis: 'barb density measured, sizes estimated' }),
+  K('p1', 'Primary 1', 17.5, 1.05, 2.70, { peak: 0.62, tip: 0.55, fringe: 0.168, barb: 0.55, bars: 4, pepper: 0.5, white: 0.65, down: 0.06, basis: 'asymmetry and fringe measured, length estimated' }),
+  K('s4', 'Secondary 4', 16, 1.2, 2.75, { peak: 0.6, tip: 0.68, fringe: 0.25, barb: 0.58, bars: 4, pepper: 0.55, white: 0.6, down: 0.08, basis: 'barb density measured, sizes estimated' }),
+  K('s8', 'Secondary 8', 15.5, 1.15, 2.8, { peak: 0.6, tip: 0.72, fringe: 0.25, barb: 0.60, bars: 4, pepper: 0.6, white: 0.5, down: 0.1, basis: 'asymmetry measured, length estimated' }),
+  K('alula', 'Alula', 8.5, 0.5, 1.3, { peak: 0.55, tip: 0.35, fringe: 0.2, barb: 0.5, bars: 2, pepper: 0.6, white: 0.3 }),
+  K('gpc', 'Primary covert', 8.5, 0.8, 1.25, { peak: 0.5, tip: 0.5, fringe: 0.38, barb: 0.55, bars: 1.4, pepper: 0.7, white: 0.35, down: 0.16, basis: 'fringe measured, sizes estimated' }),
+  K('gsc', 'Greater covert', 8.5, 1.35, 1.6, { peak: 0.45, tip: 0.62, fringe: 0.5, barb: 0.6, bars: 1.2, pepper: 0.8, dot: 1, white: 0.25, down: 0.22, basis: 'relative width and fringe measured, length estimated' }),
+  K('rc', 'Tail, centre', 12.5, 1.75, 1.75, { peak: 0.55, tip: 0.72, fringe: 0.3, barb: 0.55, bars: 4, pepper: 0.55, dot: 0.5, white: 0.1, tone: 'tail', down: 0.07 }),
+  K('ro', 'Tail, outer', 12, 0.95, 2.1, { peak: 0.6, tip: 0.55, fringe: 0.3, barb: 0.52, bars: 4, pepper: 0.2, white: 0.85, tone: 'tail', down: 0.07 }),
+  K('scap', 'Scapular', 7, 1.2, 1.25, { peak: 0.42, tip: 0.5, fringe: 0.6, barb: 0.55, pepper: 1, dot: 1, down: 0.42 }),
+  K('back', 'Back', 5, 0.9, 0.9, { peak: 0.42, tip: 0.45, fringe: 0.55, barb: 0.5, pepper: 0.9, dot: 1, down: 0.5 }),
+  K('breast', 'Breast', 5, 1.0, 1.0, { peak: 0.45, tip: 0.5, fringe: 0.75, barb: 0.48, pepper: 0, dot: 0.4, down: 0.5, tone: 'white' }),
+  K('ruff', 'Ruff', 2.6, 0.30, 0.30, { peak: 0.6, tip: 0.6, fringe: 0.06, barb: 0.42, perCm: 46, pepper: 0, down: 0.15, tone: 'ruff' }),
+  K('disc', 'Facial disc', 3, 0.42, 0.42, { peak: 0.5, tip: 0.25, fringe: 0.4, barb: 0.45, perCm: 14, pepper: 0, down: 0.05, tone: 'white' }),
+  K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
+];
+export const kind = (id: string) => KINDS.findIndex((k) => k.id === id);
+const lin = (h: string) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+const TONES = { gold: ['#ddd2c0', '#a87440', '#8f7456'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#ad763c', '#4a2d18'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
+/** Packed for `kinds` in plume.wgsl: five vec4s each. */
+export function packKinds(): Float32Array {
+  const o = new Float32Array(16 * 20);
+  KINDS.forEach((k, i) => { const [a, b, c] = TONES[k.tone].map(lin); o.set([...a, k.fringe * CM, ...b, k.pepper, ...c, k.dot, k.bars, k.white, k.peak, k.tip, k.out * CM, k.inn * CM, k.perCm / CM, k.id === 'disc' ? 1 : 0], i * 20); });
+  return o;
+}
