@@ -29,7 +29,8 @@ export function buildSkin(sh: Shape): Skin {
   const lx = curve(sh.lineX), ly = curve(sh.lineY), wd = curve(sh.wide), tl = curve(sh.tall);
   const c = (u: number): V3 => [lx(u), ly(u), 0];
   const dir = (u: number) => norm(sub(c(Math.min(1, u + 0.012)), c(Math.max(0, u - 0.012))));
-  const up = (u: number): V3 => { const d = dir(u); return d[0] < 0 ? [d[1], -d[0], 0] : [-d[1], d[0], 0]; };
+  // The head is held level and the neck turns gradually, so the skin never folds under the chin.
+  const up = (u: number): V3 => { const d = dir(u), k = smooth(0.02, 0.42, u), q: V3 = d[0] < 0 ? [d[1], -d[0], 0] : [-d[1], d[0], 0]; return norm([q[0] * k, mix(1, q[1], k), 0]); };
   const body = (u: number, v: number): V3 => {
     const a = v * Math.PI * 2, o = up(u), t = tl(u), w = wd(u);
     // slightly egg-shaped section: fuller below than above
@@ -86,7 +87,7 @@ export function buildSkin(sh: Shape): Skin {
   });
   const [eu, ev2] = sh.eye, eye = body(eu, ev2);
   const k = (Math.round(ev2 * (NV - 1)) * NU + Math.round(eu * (NU - 1))) * 4;
-  return { pos, nrm, tan, side, length, head: { eye, eyeN: [nrm[k], nrm[k + 1], nrm[k + 2]], bill: c(0.0), dir: mul(dir(0.02), -1), r: wd(0.12) } };
+  return { pos, nrm, tan, side, length, head: { eye, eyeN: [nrm[k], nrm[k + 1], nrm[k + 2]], bill: c(0.0), dir: [1, 0, 0], r: wd(0.12) } };
 }
 
 /** Reads a grid at (u, v) with the same bilinear filter the shaders use. */

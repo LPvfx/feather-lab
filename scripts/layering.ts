@@ -1,5 +1,5 @@
 // Checks the roof-tile rule: wherever two resting feathers cover the same skin, one is above the other everywhere.
-import { buildSkin } from '../src/bird/shape.ts';
+import { buildSkin, sample } from '../src/bird/shape.ts';
 import { SPECIES } from '../src/bird/species.ts';
 import { FEATHER_FLOATS, growPlumage, restPoint, DOWN } from '../src/bird/plumage.ts';
 import { readFileSync } from 'node:fs';
@@ -7,6 +7,9 @@ const fields = /struct Feather \{([^}]*)\}/.exec(readFileSync('src/shaders/commo
 if (fields * 4 !== FEATHER_FLOATS) { console.error(`shader reads ${fields * 4} floats per feather, code writes ${FEATHER_FLOATS}`); process.exit(1); }
 for (const sp of SPECIES) {
   const skin = buildSkin(sp.shape), t = performance.now(), p = growPlumage(sp, skin, 3600), ms = performance.now() - t;
+  // the skin may bulge, but must never double back on itself
+  let folds = 0; for (const v of [0, 0.25, 0.4, 0.5]) for (let u = 0.03; u < 0.9; u += 0.016) { const [a, b, c] = [0, 0.016, 0.032].map((d) => sample(skin.pos, 0, u + d, v)); if ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) + (b[2] - a[2]) * (c[2] - b[2]) < 0) folds++; }
+  if (folds) { console.log(`${sp.id}: skin doubles back at ${folds} places`); process.exitCode = 1; }
   const cells = new Map<string, [number, number][]>();
   for (let i = 0; i < p.count; i++) {
     if (p.data[i * FEATHER_FLOATS + 3] === DOWN) continue;

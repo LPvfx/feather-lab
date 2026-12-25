@@ -33,7 +33,7 @@ void main() { Feather f = featherOf(vI); int r = int(f.e.x) * 5; vec2 g1 = vec2(
   Vane v = vane(vS.x, vS.y, vZ.x, vZ.y, f, vO.x, px); if (v.cover < 0.04) discard; vec3 alb = pattern(f, v, vS.x, vS.y, vZ.x, vZ.y, px, regions[r], regions[r + 1], regions[r + 2], regions[r + 3]);
   o = vec4(tone(shade(vP, vN, vT, f, v, vS.x, vS.y, alb, regions[r + 4], shadow(vP, normalize(vN)), vO.y)), v.cover); }`;
 export const SKIN_VS = HEAD + CLIP + `uniform vec4 regions[80]; uniform bool toSun; out vec3 vP, vN, vC; out vec2 vU;
-void main() { int s = gl_VertexID / 3136, k = gl_VertexID % 3136; float u = float(k % 64) / 63.0, v = float(k / 64) / 48.0; Skin S = skin(s, u, s == 0 ? min(v, 0.9999) : v); vN = S.n; vP = S.p - S.n * (s > 0 ? 0.004 : 0.0015); vU = vec2(u, v); vC = regions[0].xyz * 0.35 + 0.02; gl_Position = clip((toSun ? F.svp : F.vp) * vec4(toSun ? vP - vN * 0.004 : vP, 1.0)); }`;
+void main() { int s = gl_VertexID / 3136, k = gl_VertexID % 3136; float u = float(k % 64) / 63.0, v = float(k / 64) / 48.0; Skin S = skin(s, u, s == 0 ? min(v, 0.9999) : v); vN = S.n; vP = S.p - S.n * (s > 0 ? 0.004 : 0.0015); vU = vec2(u, v); vC = mix(regions[1].xyz * 0.75, regions[0].xyz * 0.62 + 0.02, s > 0 ? 1.0 : smoothstep(0.16, 0.30, u)); gl_Position = clip((toSun ? F.svp : F.vp) * vec4(toSun ? vP - vN * 0.004 : vP, 1.0)); }`;
 export const EMPTY_FS = `#version 300 es
 precision mediump float; void main() {}`;
 export const SKIN_FS = HEAD + SHADOW + `in vec3 vP, vN, vC; in vec2 vU; out vec4 o; void main() { vec3 n = normalize(vN); float z = noise2(vU * vec2(260.0, 420.0)) * 0.6 + noise2(vU * vec2(90.0, 900.0)) * 0.6, l = clamp(dot(n, F.sun.xyz) * 0.6 + 0.3, 0.0, 1.0) * shadow(vP, n); o = vec4(tone(vC * (0.4 + z) * (F.sunCol.xyz * l + skyLight(n) * 0.45)), 1.0); }`;
@@ -42,10 +42,10 @@ export const SOLID_FS = HEAD + SHADOW + `in vec3 vP, vN; in vec4 vC; in vec2 vU;
 void main() { vec3 n = normalize(vN), V = normalize(F.cam.xyz - vP), a = vC.xyz; float m = vC.w, gloss = 0.25, pw = 40.0, ao = 1.0;
   if (m > 2.5) { vec2 q = vU * vec2(9.0, 26.0), k = vec2(1.0, 0.55), e = vec2(0.06, 0.0); float r0 = noise2(q * k) + 0.5 * noise2(q * 3.1), r = r0 + 0.25 * noise2(q * 8.0), rx = noise2((q + e) * k) + 0.5 * noise2((q + e) * 3.1);
     n = normalize(n + normalize(cross(n, vec3(0.3, 0.05, 1.0))) * (rx - r0) * 3.2); a *= 0.35 + 0.65 * r; float li = smoothstep(0.62, 0.72, noise2(vU * vec2(5.0, 13.0) + 7.0) + 0.16 * noise2(q * 5.0) - 0.05 + 0.10 * n.y); a = mix(a, vec3(0.15, 0.19, 0.12) * (0.5 + 0.6 * r), li * 0.75); gloss = 0.03; ao = 0.45 + 0.4 * r; }
-  else if (m > 1.5) { gloss = 1.6; pw = 420.0; float d = vU.x; a = mix(a * (0.55 + 0.7 * smoothstep(0.55, 0.8, d)) * smoothstep(0.28, 0.42, d), vec3(0.002), smoothstep(0.80, 0.84, d)); }
+  else if (m > 1.5) { gloss = 1.6; pw = 420.0; float d = vU.x; a = mix(a * (0.55 + 0.7 * smoothstep(0.5, 0.74, d)) * smoothstep(0.28, 0.42, d), vec3(0.002), smoothstep(0.72, 0.76, d)); }
   else a *= 0.85 + 0.3 * noise2(vU * vec2(30.0, 60.0));
   vec3 L = F.sun.xyz, H = normalize(L + V); float sh = shadow(vP, n), nl = clamp(dot(n, L), 0.0, 1.0), fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
-  vec3 c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * fr * min(gloss * 1.5, 1.0);
+  vec3 c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * (fr * min(gloss * 1.5, 1.0) + (m > 1.5 && m < 2.5 ? 1.0 : 0.0) * 0.30 * smoothstep(0.35, 0.75, reflect(-V, n).y));
   o = vec4(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, smoothstep(1.6, 7.5, length(vP)) * 0.92)), 1.0); }`;
 export const BACK_VS = `#version 300 es
 out vec2 vD; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vD = p; gl_Position = vec4(p, 1.0, 1.0); }`;

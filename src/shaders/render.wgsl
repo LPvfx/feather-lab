@@ -36,7 +36,7 @@ fn shadow(p: vec3f, n: vec3f) -> f32 {
 // ---- dark down on the skin itself, seen only where feathers part
 struct SO { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f }
 fn skinVert(i: u32) -> SO { let s = i32(i / 3136u); let k = i % 3136u; let u = f32(k % 64u) / 63.0; let v = f32(k / 64u) / 48.0; let S = skin(s, u, select(v, min(v, 0.9999), s == 0)); var o: SO;
-  o.n = S.n; o.p = S.p - S.n * select(0.0015, 0.004, s > 0); o.uv = vec2f(u, v); o.c = vec4f(regions[0].xyz * 0.35 + 0.02, 0.0); return o; }
+  o.n = S.n; o.p = S.p - S.n * select(0.0015, 0.004, s > 0); o.uv = vec2f(u, v); o.c = vec4f(mix(regions[1].xyz * 0.75, regions[0].xyz * 0.62 + 0.02, select(smoothstep(0.16, 0.30, u), 1.0, s > 0)), 0.0); return o; }
 @vertex fn skinVS(@builtin(vertex_index) i: u32) -> SO { var o = skinVert(i); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
 @vertex fn skinShadowVS(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { let o = skinVert(i); return F.svp * vec4f(o.p - o.n * 0.004, 1.0); }
 @fragment fn skinFS(o: SO) -> @location(0) vec4f { let n = normalize(o.n); let z = noise2(o.uv * vec2f(260.0, 420.0)) * 0.6 + noise2(o.uv * vec2f(90.0, 900.0)) * 0.6;
@@ -50,10 +50,10 @@ fn skinVert(i: u32) -> SO { let s = i32(i / 3136u); let k = i % 3136u; let u = f
   if (m > 2.5) { // bark with ridges and lichen
     let q = o.uv * vec2f(9.0, 26.0); let r = noise2(q * vec2f(1.0, 0.55)) + 0.5 * noise2(q * 3.1) + 0.25 * noise2(q * 8.0); let e = 0.06; let rx = noise2((q + vec2f(e, 0.0)) * vec2f(1.0, 0.55)) + 0.5 * noise2((q + vec2f(e, 0.0)) * 3.1); let r0 = noise2(q * vec2f(1.0, 0.55)) + 0.5 * noise2(q * 3.1);
     n = normalize(n + normalize(cross(n, vec3f(0.3, 0.05, 1.0))) * (rx - r0) * 3.2); a = a * (0.35 + 0.65 * r); let li = smoothstep(0.62, 0.72, noise2(o.uv * vec2f(5.0, 13.0) + 7.0) + 0.16 * noise2(q * 5.0) - 0.05 + 0.10 * n.y); a = mix(a, vec3f(0.15, 0.19, 0.12) * (0.5 + 0.6 * r), li * 0.75); gloss = 0.03; ao = 0.45 + 0.4 * r;
-  } else if (m > 1.5) { gloss = 1.6; pw = 420.0; let d = o.uv.x; let pupil = smoothstep(0.80, 0.84, d); a = mix(a * (0.55 + 0.7 * smoothstep(0.55, 0.8, d)) * smoothstep(0.28, 0.42, d), vec3f(0.002), pupil); }
+  } else if (m > 1.5) { gloss = 1.6; pw = 420.0; let d = o.uv.x; let pupil = smoothstep(0.72, 0.76, d); a = mix(a * (0.55 + 0.7 * smoothstep(0.5, 0.74, d)) * smoothstep(0.28, 0.42, d), vec3f(0.002), pupil); }
   else { let ring = noise2(o.uv * vec2f(30.0, 60.0)); a = a * (0.85 + 0.3 * ring); }
   let L = F.sun.xyz; let H = normalize(L + V); let sh = shadow(o.p, n); let nl = clamp(dot(n, L), 0.0, 1.0); let fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
-  let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * fr * min(gloss * 1.5, 1.0);
+  let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * (fr * min(gloss * 1.5, 1.0) + select(0.0, 0.30, m > 1.5 && m < 2.5) * smoothstep(0.35, 0.75, reflect(-V, n).y));
   let far = smoothstep(1.6, 7.5, length(o.p)) * 0.92; return vec4f(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, far)), 1.0);
 }
 

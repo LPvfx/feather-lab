@@ -29,16 +29,16 @@ export function growPlumage(sp: Species, skin: Skin, want: number, seed = 7): Pl
   const lay = (k: number, dry: boolean) => {
     let n = 0, row = 0;
     for (let u = 0.002; u < 0.93; row++) {
-      const z = size(u) * sp.size, gap = z * 0.25 * k, lu = Math.max(sample(skin.tan, BODY, u, 0.25)[3], 0.2);
+      const z = size(u) * sp.size, gap = z * 0.25 * k, lu = Math.max(sample(skin.tan, BODY, u, 0.25)[3], 0.2, ...(u < 0.5 ? [0, 0.35, 0.42, 0.5].map((q) => sample(skin.tan, BODY, u, q)[3]) : [])); // chin, brow and chest are longer than the side, so space rows for them
       let round = 0; for (let j = 0; j < 16; j++) round += sample(skin.side, BODY, u, (j + 0.5) / 16, 1)[0] / 16;
       const m = Math.max(7, Math.round(round / (z * 0.34 * k)));
       n += m; if (dry) { u += gap / lu; continue; }
       for (let i = 0; i < m; i++) {
         const v = (i + (row & 1) * 0.5 + (rand() - 0.5) * 0.34) / m, t = 1 - Math.abs(1 - 2 * (v - Math.floor(v))), uu = u + (rand() - 0.5) * 0.55 * gap / lu;
-        const E = skin.head.eye, q0 = sample(skin.pos, BODY, uu, v), q1 = sample(skin.pos, BODY, uu + 0.55 * z / lu, v); if (Math.min(Math.hypot(q0[0] - E[0], q0[1] - E[1], Math.abs(q0[2]) - E[2]), Math.hypot(q1[0] - E[0], q1[1] - E[1], Math.abs(q1[2]) - E[2])) < sp.eyeR * 1.02) continue;
+        const E = skin.head.eye, q0 = sample(skin.pos, BODY, uu, v), q1 = sample(skin.pos, BODY, uu + 0.55 * z / lu, v); if (Math.min(Math.hypot(q0[0] - E[0], q0[1] - E[1], Math.abs(q0[2]) - E[2]), Math.hypot(q1[0] - E[0], q1[1] - E[1], Math.abs(q1[2]) - E[2])) < sp.eyeR * 0.98) continue;
         const L = z * mix(0.88, 1.14, rand()) * mix(1, 1.18, smooth(0.6, 1, t) * smooth(0.35, 0.6, u)), region = sp.pick('body', u, t, rand());
         push(BODY, Math.max(0, uu), v, CONTOUR, L, L * mix(0.25, 0.31, rand()), (rand() - 0.5) * 0.24, region,
-          { bias: (i & 1) * 0.0007 + rand() * 0.0004, round: mix(0.35, 0.75, rand()), barb: mix(0.6, 0.78, rand()), down: mix(0.4, 0.5, sp.soft), stiff: mix(1.15, 0.8, smooth(0.2, 0.7, u)) });
+          { bias: (i & 1) * 0.0007 + rand() * 0.0004, round: mix(0.35, 0.75, rand()), barb: mix(0.6, 0.78, rand()), down: mix(0.4, 0.5, sp.soft) * smooth(0.02, 0.3, u + 0.06), stiff: mix(1.15, 0.8, smooth(0.2, 0.7, u)) });
         if (rand() < 0.16) push(BODY, uu + 0.4 * gap / lu, v + 0.5 / m, DOWN, L * 0.62, L * 0.42, (rand() - 0.5) * 2, region, { bias: -0.004, barb: 1, down: 1, stiff: 0.5 });
       }
       u += gap / lu;
@@ -52,7 +52,7 @@ export function growPlumage(sp: Species, skin: Skin, want: number, seed = 7): Pl
     const len = skin.length[s], q = sp.size / 0.095;
     for (let r = 0; r < 6; r++) { // lesser and median coverts
       const u = 0.035 + r * 0.042 * q, m = 7 + r * 2;
-      for (let i = 0; i < m; i++) { const v = (i + 0.5 + (r & 1) * 0.4 + (rand() - 0.5) * 0.25) / (m + 0.4), L = mix(0.062, 0.098, r / 5) * q; push(s, u + (rand() - 0.5) * 0.01, v, COVERT, L, L * 0.33, (rand() - 0.5) * 0.12, sp.pick('lesser', u, v, rand()), { bias: (i & 1) * 0.0007 + rand() * 0.0003, round: 0.6, barb: 0.62, down: 0.3, stiff: 1.3 }); }
+      for (let i = 0; i < m; i++) { const v = (i + 0.5 + (r & 1) * 0.4 + (rand() - 0.5) * 0.25) / (m + 0.4), L = mix(0.062, 0.098, r / 5) * q; push(s, u + (rand() - 0.5) * 0.01, v, COVERT, L, L * 0.33, (rand() - 0.5) * 0.12, sp.pick('lesser', u, v, rand()), { bias: (i & 1) * 0.0007 + rand() * 0.0003, round: 0.6, barb: 0.62, down: r < 2 ? 0.04 : 0.3, stiff: 1.3 }); }
     }
     const row = (n: number, part: 'covert' | 'tertial' | 'secondary' | 'primary', kind: number, f: (e: number) => [number, number, number, number, number], o: object) => {
       for (let i = 0; i < n; i++) { const e = i / (n - 1), [u, v, L, W, d] = f(e); push(s, u, v, kind, L, W, d, sp.pick(part, u, v, rand()), { bias: -0.0006 * i, ...o }); }

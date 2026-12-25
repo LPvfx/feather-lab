@@ -13,14 +13,17 @@ export function solids(sp: Species, skin: Skin): Float32Array {
   const TAU = Math.PI * 2, h = skin.head;
   // eyes: v of the uv carries nothing, u carries how squarely a point faces out, which places iris and pupil
   for (const s of [1, -1]) {
-    const n: V3 = [h.eyeN[0], h.eyeN[1], h.eyeN[2] * s], c: V3 = add([h.eye[0], h.eye[1], h.eye[2] * s], mul(n, -sp.eyeR * 0.22)), a = norm(cross(n, [0, 1, 0])), b = cross(a, n);
+    const n: V3 = [h.eyeN[0], h.eyeN[1], h.eyeN[2] * s], c: V3 = add([h.eye[0], h.eye[1], h.eye[2] * s], mul(n, -sp.eyeR * 0.52)), a = norm(cross(n, [0, 1, 0])), b = cross(a, n);
     sweep(10, 20, (u, v) => { const t = u * Math.PI * 0.62, k = v * TAU; return add(c, mul(add(mul(n, Math.cos(t)), add(mul(a, Math.sin(t) * Math.cos(k)), mul(b, Math.sin(t) * Math.sin(k)))), sp.eyeR)); }, () => sp.eye, 2, (_u, _v, m) => [m[0] * n[0] + m[1] * n[1] + m[2] * n[2], 0], () => c);
+    // eyelid: a soft ring that seats the eye in the feathers
+    const rim = (v: number) => add(c, add(mul(n, sp.eyeR * 0.50), mul(add(mul(a, Math.cos(v * TAU)), mul(b, Math.sin(v * TAU) * 0.94)), sp.eyeR * 0.93)));
+    sweep(24, 8, (u, v) => { const o2 = norm(sub(rim(u), add(c, mul(n, sp.eyeR * 0.50)))), t = v * TAU; return add(rim(u), mul(add(mul(o2, Math.cos(t)), mul(n, Math.sin(t))), sp.eyeR * 0.15)); }, () => sp.lid, 1, (u, v) => [u, v], rim);
   }
   // bill: two halves, curved by the species' hook
-  const d = h.dir, up: V3 = norm([-d[1], d[0], 0]);
+  const d: V3 = [Math.cos(sp.tilt), -Math.sin(sp.tilt), 0], up: V3 = [-d[1], d[0], 0];
   for (const k of [1, -1]) {
     const L = sp.billLen * (k > 0 ? 1 : 0.9 - 0.32 * sp.billHook), H = sp.billDeep * (k > 0 ? 1 : 0.62 + 0.25 * sp.billHook), W = sp.billDeep * 0.62;
-    const mid = (a: number): V3 => add(add(h.bill, mul(d, a * L - 0.022)), mul(up, (k > 0 ? -sp.billHook * L * 0.78 * a * a : -sp.billHook * L * 0.42 * a * a * 0.8) - 0.004));
+    const mid = (a: number): V3 => add(add(add(h.bill, [sp.out ?? 0, (sp.out ?? 0) * 0.5, 0]), mul(d, a * L - 0.022)), mul(up, (k > 0 ? -sp.billHook * L * 0.78 * a * a : -sp.billHook * L * 0.42 * a * a * 0.8) - 0.004));
     sweep(14, 12, (a, b) => { const r = Math.pow(1 - Math.pow(a, 1.35 + sp.billHook), 0.72), t = b * TAU, c = Math.cos(t), s = Math.sin(t); return add(mid(a), add(mul(up, k * Math.max(c * k * (k > 0 ? 1 : -1) * k, -0.12) * H * r), [0, 0, s * W * r])); },
       (a) => sp.bill.map((x) => x * mix(1, k < 0 && sp.billHook > 0.95 ? 0.07 : 0.8, k < 0 ? 1 : a)), 1, (a, b) => [a, b], mid);
   }
