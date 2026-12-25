@@ -36,12 +36,15 @@ export const KINDS: Kind[] = [
   K('disc', 'Facial disc', 3, 0.42, 0.42, { peak: 0.5, tip: 0.25, fringe: 0.4, barb: 0.45, perCm: 14, pepper: 0, down: 0.05, tone: 'white' }),
   K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
 ];
-export const kind = (id: string) => KINDS.findIndex((k) => k.id === id);
+/** Small coverts of the front edge. On the wing these take the facial disc's slot, since the shader table holds sixteen. */
+export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.50, 0.50, { peak: 0.45, tip: 0.5, fringe: 0.28, barb: 0.46, pepper: 0.75, down: 0.03 });
+export const WING_KINDS = KINDS.map((k) => (k.id === 'disc' ? EDGE : k));
+export const kind = (id: string) => WING_KINDS.findIndex((k) => k.id === id);
 const lin = (h: string) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 const TONES = { gold: ['#ddd2c0', '#a87440', '#8f7456'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#ad763c', '#4a2d18'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
 /** Packed for `kinds` in plume.wgsl: five vec4s each. */
-export function packKinds(): Float32Array {
+export function packKinds(kinds = KINDS): Float32Array {
   const o = new Float32Array(16 * 20);
-  KINDS.forEach((k, i) => { const [a, b, c] = TONES[k.tone].map(lin); o.set([...a, k.fringe * CM, ...b, k.pepper, ...c, k.dot, k.bars, k.white, k.peak, k.tip, k.out * CM, k.inn * CM, k.perCm / CM, k.id === 'disc' ? 1 : 0], i * 20); });
+  kinds.forEach((k, i) => { const [a, b, c] = TONES[k.tone].map(lin); o.set([...a, k.fringe * CM, ...b, k.pepper, ...c, k.dot, k.bars, k.white, k.peak, k.tip, k.out * CM, k.inn * CM, k.perCm / CM, k.id === 'disc' ? 1 : 0], i * 20); });
   return o;
 }
