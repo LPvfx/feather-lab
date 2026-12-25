@@ -3,14 +3,16 @@
 struct Plume { cover: f32, rad: f32, across: f32, phase: f32, detail: f32, shaft: f32, fluff: f32, groove: f32, clump: f32, hair: f32, width: f32 }
 struct KindRow { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f }
 
+/** The bare quill before the vane starts: a sixth of a flight feather, very little on a small covert. */
+fn bare(L: f32) -> f32 { return mix(0.035, 0.165, smoothstep(0.17, 0.34, L)); }
 /** Width of one vane at s. Outer vanes keep an even width, inner vanes swell to a peak, as measured. */
-fn vaneWidth(k: KindRow, s: f32, side: f32) -> f32 {
-  let tip: f32 = pow(max(1.0 - pow(clamp(s, 0.0, 1.0), mix(4.5, 13.0, k.d.w)), 0.0), mix(0.85, 0.5, k.d.w)); let root: f32 = smoothstep(0.02, 0.085, s) * mix(0.72, 1.0, smoothstep(0.03, 0.24, s));
+fn vaneWidth(k: KindRow, s: f32, side: f32, L: f32) -> f32 {
+  let b: f32 = bare(L); let tip: f32 = pow(max(1.0 - pow(clamp(s, 0.0, 1.0), mix(5.0, 17.0, k.d.w)), 0.0), mix(0.80, 0.46, k.d.w)); let root: f32 = smoothstep(b * 0.75, b + 0.09, s) * mix(0.74, 1.0, smoothstep(b, b + 0.22, s));
   let swell: f32 = mix(0.66, 1.22, exp(-pow((s - k.d.z) / 0.36, 2.0)));
   let even: f32 = select(1.06, swell, abs(k.e.x - k.e.y) < 0.12 * k.e.y); return select(k.e.y * swell, k.e.x * even, side < 0.0) * tip * root;
 }
 fn plume(k: KindRow, s: f32, ax: f32, side: f32, L: f32, barb: f32, downy0: f32, seed: f32, open: f32, px: f32) -> Plume {
-  let w: f32 = max(vaneWidth(k, s, side), 1e-5); let rad: f32 = ax / w; let sw0: f32 = 0.0016 * sqrt(L * 4.0) * (1.03 - s) + 0.00012;
+  let w: f32 = max(vaneWidth(k, s, side, L), 1e-5); let rad: f32 = ax / w; let sw0: f32 = 0.0017 * sqrt(L * 4.0) * (1.02 - s) * mix(1.35, 1.0, smoothstep(0.1, 0.4, s)) + 0.00012;
   if (rad > 1.04 && ax > sw0 + px) { return Plume(0.0, rad, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, w); }
   // barbs leave the shaft at their measured angle and curve towards the tip
   let A: f32 = barb * mix(1.0, 0.62, s) * select(1.0, 0.82, side < 0.0); let q: f32 = s - ax / tan(A) / L * (1.0 - 0.22 * min(rad, 1.0));
@@ -18,7 +20,7 @@ fn plume(k: KindRow, s: f32, ax: f32, side: f32, L: f32, barb: f32, downy0: f32,
   let phase: f32 = q * L * k.e.z + clump * 0.8; let fw: f32 = px * k.e.z * (1.0 + 1.0 / tan(A)) * 0.6; let detail: f32 = 1.0 - smoothstep(0.30, 0.95, fw);
   let id: f32 = floor(phase); let hair: f32 = h21(vec2f(id + side * 311.0, seed * 713.0)); let gv: f32 = (phase - id - 0.5) * 2.0;
   // the fringe: hooks stop short of the margin, so the last few millimetres of each barb hang free
-  let free: f32 = clamp(k.a.w * select(1.0, 0.45, side < 0.0) / w, 0.02, 0.9); let into: f32 = clamp((rad - (1.0 - free)) / free, 0.0, 1.0);
+  let base: f32 = 1.0 - smoothstep(bare(L) + 0.10, bare(L) + 0.24, s); let free: f32 = clamp(k.a.w * select(1.0, 0.45, side < 0.0) / w + base * smoothstep(0.2, 0.3, L) * 0.55, 0.02, 0.9); let into: f32 = clamp((rad - (1.0 - free)) / free, 0.0, 1.0);
   let reach: f32 = 1.0 - free * (0.62 * hair * hair * mix(0.55, 1.0, detail) + 0.55 * max(clump, 0.0)); var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, (reach - rad) * w);
   let part: f32 = max(into * 0.72, k.e.w * smoothstep(0.02, 0.35, rad) * 0.62); let aa: f32 = clamp(fw * 1.6, 0.16, 1.0);
   let comb: f32 = 1.0 - smoothstep(1.0 - part - aa * 0.5, 1.0 - part + aa * 0.5, abs(gv)); cover = cover * mix(1.0 - 0.45 * part, comb, detail);
@@ -35,17 +37,22 @@ fn plume(k: KindRow, s: f32, ax: f32, side: f32, L: f32, barb: f32, downy0: f32,
   return Plume(cover, rad, q, phase, detail, shaft, downy, gv, clump, hair, w);
 }
 fn plumeColour(k: KindRow, v: Plume, s: f32, ax: f32, side: f32, L: f32, seed: f32, px: f32) -> vec3f {
-  let inner: f32 = smoothstep(-0.2, 0.2, side); let along: f32 = mix(s, v.across, 0.30); let cmx: f32 = ax / 0.0227; let cms: f32 = along * L / 0.0227;
-  // gold deepens towards the tip and the outer vane; white floods the inner vane from the base
-  var c: vec3f = mix(k.a.xyz, k.b.xyz, smoothstep(0.05, 0.34, s + (1.0 - inner) * 0.08)); c = mix(c, k.c.xyz, smoothstep(0.62, 1.0, s) * 0.8);
-  let flood: f32 = k.d.y * inner * smoothstep(1.02 - 0.35 * k.d.y, 0.25, s) * smoothstep(0.02, 0.42, v.rad + 0.10 * v.clump); c = mix(c, vec3f(0.80, 0.75, 0.66), flood);
-  // dark bars: smoky, broken along the barbs, fading on the white
-  if (k.d.x > 0.5) { let b0: f32 = (along - 0.10) * (k.d.x + 0.35); let b: f32 = (along - 0.10) * (k.d.x + 0.35) + (seed - 0.5) * 0.12 + 0.16 * v.clump + 0.22 * (noise2(vec2f(cmx * 1.1 + seed * 40.0, side * 3.0 + floor(b0) * 2.7)) - 0.5); let t: f32 = abs(fract(b) - 0.62); let m: f32 = (1.0 - smoothstep(0.10, 0.21, t)) * smoothstep(0.16, 0.26, along); c = mix(c, vec3f(0.115, 0.082, 0.058), m * (0.86 - 0.40 * flood) * (0.80 + 0.35 * noise2(vec2f(cmx * 5.0 + seed * 9.0, cms * 7.0)) + 0.5 * v.clump)); }
-  // grey pencilling: fine broken specks on a pale ground, densest near the tip
-  if (k.b.w > 0.01) { let fine: f32 = 1.0 - smoothstep(0.006, 0.022, px / 0.0227); let n: f32 = noise2(vec2f(cmx * 15.0 + seed * 90.0, cms * 19.0)) * 0.55 + noise2(vec2f(cmx * 37.0 + 7.0, cms * 44.0 + seed * 50.0)) * 0.45;
-    let zone: f32 = k.b.w * smoothstep(0.42, 0.88, s + 0.16 * (noise2(vec2f(cms * 1.3 + seed * 20.0, cmx * 1.6)) - 0.5) - 0.10 * (1.0 - k.b.w)) * (1.0 - 0.7 * flood); let speck: f32 = mix(0.5, smoothstep(0.42, 0.62, n), fine); c = mix(c, mix(vec3f(0.36, 0.33, 0.30), vec3f(0.115, 0.104, 0.098), speck), zone * 0.74); }
+  let inner: f32 = smoothstep(-0.2, 0.2, side); let cmx: f32 = ax / 0.0227; let cms: f32 = s * L / 0.0227; let flight: f32 = step(1.9, k.d.x); let b0: f32 = bare(L); let drift: f32 = noise2(vec2f(cmx * 2.3 + seed * 61.0, cms * 1.9)) - 0.5; let jag: f32 = (v.hair - 0.5) * mix(0.35, 1.0, v.detail) + 0.9 * (noise2(vec2f(v.across * L / 0.0227 * 9.0 + seed * 33.0, side * 4.0 + cmx * 0.7)) - 0.5);
+  let white: vec3f = vec3f(0.80, 0.765, 0.70);
+  var c: vec3f = mix(k.a.xyz, k.b.xyz, smoothstep(b0 + 0.02, b0 + 0.24, s)); c = mix(c, k.c.xyz, smoothstep(0.62, 1.0, s) * mix(0.75, 0.35, flight));
+  c = mix(c, c * vec3f(1.16, 1.24, 1.42), smoothstep(0.1, 0.9, v.rad) * mix(0.45, 1.0, inner) * flight) * (1.0 + 0.30 * v.clump + 0.16 * drift);
+  // white floods the inner vane from the base and margin; gold keeps to the shaft, then widens near the tip
+  let line: f32 = mix(0.06, 1.20, smoothstep(0.42, 0.98, s + (1.0 - k.d.y) * 0.35)); let flood: f32 = k.d.y * inner * smoothstep(line - 0.30, line + 0.40, v.rad + 0.24 * v.clump + 0.22 * jag + 0.30 * drift) + (1.0 - smoothstep(b0 + 0.07, b0 + 0.22, s + 0.05 * v.clump)) * flight * 0.9; c = mix(c, white, clamp(flood, 0.0, 1.0));
+  // grey pencilling: fine broken specks on a pale ground
+  let fine: f32 = 1.0 - smoothstep(0.006, 0.022, px / 0.0227); let n: f32 = noise2(vec2f(cmx * 15.0 + seed * 90.0, cms * 19.0)) * 0.55 + noise2(vec2f(cmx * 37.0 + 7.0, cms * 44.0 + seed * 50.0)) * 0.45; let speck: f32 = mix(0.5, smoothstep(0.42, 0.62, n), fine);
+  let grey: vec3f = mix(vec3f(0.40, 0.365, 0.33), vec3f(0.105, 0.092, 0.084), speck);
+  // bars run straight across. On the outer vane they are peppered; on the inner they are solid brown wedges that stop short, sooner towards the base
+  if (k.d.x > 0.5) { let at: f32 = (1.0 - s) * (k.d.x + 0.6) - 0.10 - (seed - 0.5) * 0.10 + 0.045 * (cmx - 1.0) * inner * mix(-0.6, 0.6, h11(seed * 7.0)); let ci: f32 = floor(at); let wob: f32 = 0.10 * (noise2(vec2f(cmx * 1.6 + seed * 40.0 + ci * 9.1, side * 3.0)) - 0.5) + 0.05 * jag;
+    let far: f32 = mix(0.22, 1.05, smoothstep(0.30, 0.88, s)); let run: f32 = mix(1.0, 1.0 - smoothstep(far * 0.55, far, v.rad + 0.10 * v.clump), inner); let half: f32 = mix(0.125, 0.115 * (0.30 + 0.70 * run), inner) * (0.85 + 0.5 * h11(ci * 3.7 + seed * 11.0)); let d: f32 = abs(at - ci - 0.62 + wob); let soft: f32 = mix(0.10, 0.045, flight);
+    let m: f32 = (1.0 - smoothstep(half - soft, half + soft, d)) * step(0.0, ci + 0.5) * smoothstep(b0 + 0.08, b0 + 0.16, s) * mix(1.0, smoothstep(0.0, 0.25, run), inner); c = mix(c, mix(mix(grey, vec3f(0.075, 0.056, 0.044), 0.50), vec3f(0.085, 0.058, 0.040) * (1.0 + 1.1 * v.clump), inner), m * mix(0.62, 0.93, flight)); }
+  if (k.b.w > 0.01) { let patch0: f32 = mix(smoothstep(0.15, 0.75, h11(seed * 31.0)), 1.0, flight); let begin0: f32 = mix(0.42, 0.80, flight); let zone: f32 = k.b.w * smoothstep(begin0, begin0 + mix(0.46, 0.13, flight), s + mix(0.16, 0.07, flight) * (noise2(vec2f(cms * 1.3 + seed * 20.0, cmx * 1.6)) - 0.5) + 0.10 * jag + 0.05 * drift) * patch0; let thru: f32 = mix(1.0, smoothstep(0.30, 0.62, noise2(vec2f(cmx * 6.0 + seed * 17.0, cms * 8.0)) + 0.35 * smoothstep(0.88, 1.0, s) + 0.10), flight); c = mix(c, grey, clamp(zone * mix(0.78, 1.25, flight), 0.0, 0.90) * mix(0.55, 1.0, thru)); }
   // the spot near the tip: a dark drop with a white heart on the upperparts, a plain fleck below
-  if (k.c.w > 0.01) { let big: f32 = step(0.7, k.c.w); let d: vec2f = vec2f((s - 0.86) * L / 0.0227 / mix(0.13, 0.42, big), cmx / mix(0.10, 0.20, big)) / mix(1.0, clamp(L * 7.0, 0.5, 1.0) * (0.55 + 0.55 * h11(seed * 19.0)), big); let r: f32 = length(d) + 0.35 * v.clump; let on: f32 = step(mix(0.55, 0.48, big), h11(seed * 53.0)); let dark: f32 = (1.0 - smoothstep(0.85, 1.25, r)) * on; c = mix(c, vec3f(0.050, 0.040, 0.034), dark * mix(0.85, 0.94, big)); c = mix(c, vec3f(0.84, 0.81, 0.76), (1.0 - smoothstep(0.42, 0.66, length(d * vec2f(0.9, 1.0) + vec2f(-0.25, 0.0)))) * on * big); }
+  if (k.c.w > 0.01) { let big: f32 = step(0.7, k.c.w); let d: vec2f = vec2f((s - 0.86) * L / 0.0227 / mix(0.13, 0.36, big), cmx / mix(0.10, 0.155, big)) / mix(1.0, clamp(L * 7.0, 0.5, 1.0) * (0.55 + 0.55 * h11(seed * 19.0)), big); let r: f32 = length(d) + 0.35 * v.clump; let on: f32 = step(mix(0.55, 0.48, big), h11(seed * 53.0)); let dark: f32 = (1.0 - smoothstep(0.85, 1.25, r)) * on; c = mix(c, vec3f(0.050, 0.040, 0.034), dark * mix(0.85, 0.94, big)); c = mix(c, vec3f(0.84, 0.81, 0.76), (1.0 - smoothstep(0.42, 0.66, length(d * vec2f(0.9, 1.0) + vec2f(-0.25, 0.0)))) * on * big); }
   c = mix(c, mix(k.a.xyz, vec3f(0.62, 0.59, 0.55), 0.5), v.fluff * 0.85); return c;
 }
 /** Owl vanes are velvety: soft, matt, lit through. Pale keratin also passes light on, which fills its own shadows. */
@@ -53,9 +60,9 @@ fn plumeShade(p: vec3f, n0: vec3f, t0: vec3f, side: f32, barb: f32, v: Plume, s:
   let V: vec3f = normalize(F.cam.xyz - p); let face: f32 = select(-1.0, 1.0, dot(n0, V) > 0.0); let N0: vec3f = normalize(n0) * face; let T: vec3f = normalize(t0); let B: vec3f = normalize(cross(N0, T)) * face; let L: vec3f = F.sun.xyz;
   let A: f32 = barb * mix(1.0, 0.62, s); let Tb: vec3f = normalize(T * cos(A) + B * side * sin(A)); let up: vec3f = cross(Tb, N0); let wild: f32 = (v.hair - 0.5) * v.detail;
   let N: vec3f = normalize(N0 + up * (v.groove * 0.34 * v.detail + wild * 0.22 + v.clump * 0.34) + B * side * min(v.rad, 1.0) * 0.20); let H: vec3f = normalize(L + V); let nl: f32 = dot(N, L);
-  let a: vec3f = alb * (1.0 + wild * 0.16 + v.clump * 0.20); let wrap: f32 = clamp((nl + 0.35) / 1.35, 0.0, 1.0); let thin: f32 = clamp(-nl * 0.6 + 0.10, 0.0, 1.0);
+  let a: vec3f = alb * (1.0 + wild * 0.22 + v.clump * 0.24); let wrap: f32 = clamp((nl + 0.35) / 1.35, 0.0, 1.0); let thin: f32 = clamp(-nl * 0.6 + 0.10, 0.0, 1.0);
   let ao: f32 = mix(1.0, 0.86, v.groove * v.groove * v.detail); let sky: vec3f = skyLight(N) * ao;
   var c: vec3f = a * (F.sunCol.xyz * (wrap * sh + thin * 0.55 * (0.45 + 0.55 * sh)) + sky) + a * a * (F.sunCol.xyz * 0.20 * (0.35 + 0.65 * sh) + sky * 0.35);
   let th: f32 = dot(Tb, H); let nv: f32 = max(dot(N, V), 0.0); c = c + F.sunCol.xyz * pow(max(1.0 - th * th, 0.0), 14.0) * clamp(nl, 0.0, 1.0) * sh * 0.020 * (0.4 + v.hair) + sky * pow(1.0 - nv, 3.0) * 0.10; // velvet rim
-  c = mix(c, (mix(a, vec3f(0.55, 0.42, 0.28), 0.55) * 0.8) * (F.sunCol.xyz * clamp(nl, 0.0, 1.0) * sh + sky) + F.sunCol.xyz * pow(max(dot(N0, H), 0.0), 60.0) * sh * 0.12, v.shaft * 0.9); return c;
+  c = mix(c, mix(vec3f(0.62, 0.52, 0.34), vec3f(0.10, 0.060, 0.034), smoothstep(0.45, 0.85, s)) * (F.sunCol.xyz * clamp(nl, 0.0, 1.0) * sh + sky) + F.sunCol.xyz * pow(max(dot(N0, H), 0.0), 60.0) * sh * 0.12, v.shaft * 0.9); return c;
 }

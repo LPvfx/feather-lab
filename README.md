@@ -12,6 +12,18 @@ A bird you can groom with your finger. Every feather is separate, grown by code 
 
 The project is moving to a single, more realistic barn owl. The first stage is a [specimen sheet](https://feathers.thebigdayplan.com/feathers.html) of sixteen feather types at true relative size (`src/owl/catalogue.ts`, `src/shaders/plume.wgsl`). Each entry says which sizes were measured and which are estimated. The sheet needs WebGPU. The earlier four-bird version is at commit `a1e1657`.
 
+The second stage is a [wing](https://feathers.thebigdayplan.com/wing): 10 primaries, 14 secondaries, the alula and every covert row on a three-bone rig, folding from one control. Each feather has its own height and roll at eight points along the shaft, so feathers can bend and can pass through each other. The page compares ways of stopping that (`src/owl/resolve.ts`), counted at 17 folds by `scripts/bake.ts`:
+
+| Method | Crossing pairs, spread | half folded | folded | Stack volume, spread to folded |
+|---|---|---|---|---|
+| Nothing | 1,383 | 1,946 | 7,038 | 150 to 79 cm³ |
+| Layers: offsets of one shared surface [1] | 222 | 266 | 501 | 120 to 52 cm³ |
+| Push-out: bottom to top over a height field [14] | 0 | 0 | 0 | 215 to 291 cm³ |
+| Contact: position based dynamics [15] | 165 | 462 | 1,808 | 139 to 67 cm³ |
+| Combined: layers first, then contact | 0 | 2 | 0 | 132 to 78 cm³ |
+
+About 7,400 pairs overlap when spread and 32,700 when folded. Push-out never crosses but swells the wing. Poses between the 17 folds are blended, and crossings in between are not counted. Bone lengths and most angles are estimates.
+
 ## Controls
 
 | | Touch | Mouse |
@@ -104,6 +116,9 @@ The starling's streakiness now matches the photograph, though it is still bright
 11. Bachmann T. et al. (2007). [Morphometric characterisation of wing feathers of the barn owl and the pigeon](https://doi.org/10.1186/1742-9994-4-23). *Frontiers in Zoology* 4:23. Feather length, vane areas and asymmetry, barb density, fringes.
 12. Matloff L.Y. et al. (2020). [How flight feathers stick together to form a continuous morphing wing](https://doi.org/10.1126/science.aaz3358). *Science* 367. Feather angle follows wrist angle; for the wing, next. Read in abstract and summaries.
 13. Photograph, ['Tutoke'](https://commons.wikimedia.org/wiki/File:%27Tutoke%27_-_geograph.org.uk_-_2532332.jpg), Wikimedia Commons. Barn owl proportions. Reference only.
+14. Liu L. et al. (2015). [An efficient feathering system with collision control](https://diglib.eg.org/xmlui/handle/10.1111/cgf12766). *Computer Graphics Forum* 34. Growth order and height-field collision. Read in abstract.
+15. Müller M. et al. (2007). Position based dynamics. *Journal of Visual Communication and Image Representation* 18(2). The general method behind the contact solver.
+16. Photographs: [a barn owl primary, 158 mm](https://commons.wikimedia.org/wiki/File:Comparison_primary_secondary.jpg) and [a barn owl in flight](https://commons.wikimedia.org/wiki/File:Happy_the_Barn_Owl_on_flight_trials_(5658045444).jpg), Wikimedia Commons. Bars, white, grey tip and pale underside. Reference only.
 
 ## Licence
 

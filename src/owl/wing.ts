@@ -7,7 +7,7 @@ import { CM, kind } from './catalogue.ts';
 export interface Quill { id: string; kind: number; x: number; y: number; angle: number; len: number; row: number; i: number; z: number }
 const D = Math.PI / 180, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const BONES = { humerus: 8.4, ulna: 9.2, hand: 7.6 };
-const PRIMARY = [17.5, 18.6, 19.8, 21, 22, 23, 24, 24.6, 25, 24.5];
+const PRIMARY = [16.6, 17.4, 18.7, 20.1, 21.5, 22.8, 23.9, 24.6, 25, 24.5];
 /** Bone directions in degrees above -x: spread, then folded. */
 const POSE = { humerus: [-24, -112], ulna: [20, 74], hand: [-3, -84] };
 export function skeleton(fold: number) {
@@ -19,7 +19,7 @@ export function skeleton(fold: number) {
 export function wing(fold: number): Quill[] {
   const s = skeleton(fold), out: Quill[] = [], on = (a: number[], b: number[], t: number) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
   const put = (id: string, k: string, p: number[], spread: number, shut: number, len: number, row: number, i: number) => out.push({ id, kind: kind(k), x: p[0], y: p[1], angle: mix(spread, shut, fold), len, row, i, z: 0 });
-  const P = (i: number) => mix(24, 82, Math.pow(i / 9, 1.12)), S = (i: number) => mix(20, -14, i / 13), Ps = (i: number) => mix(1, 6, i / 9), Ss = (i: number) => mix(0, -5, i / 13);
+  const P = (i: number) => mix(20, 76, Math.pow(i / 9, 1.08)), S = (i: number) => mix(20, -14, i / 13), Ps = (i: number) => mix(1, 6, i / 9), Ss = (i: number) => mix(0, -5, i / 13);
   for (let i = 9; i >= 0; i--) put('p' + (i + 1), i > 7 ? 'p10' : i > 2 ? 'p5' : 'p1', on(s.wrist, s.tip, 0.04 + 0.96 * i / 9), P(i), Ps(i), PRIMARY[i], 0, 9 - i);
   for (let i = 0; i < 14; i++) put('s' + (i + 1), i < 6 ? 's4' : 's8', on(s.wrist, s.elbow, 0.03 + 0.95 * i / 13), S(i), Ss(i), i < 10 ? mix(16.4, 15.4, i / 9) : mix(14.6, 11.5, (i - 10) / 3), 0, 10 + i);
   for (let i = 9; i >= 0; i--) put('gpc' + (i + 1), 'gpc', on(s.wrist, s.tip, 0.05 + 0.95 * i / 9), P(i) + 2, Ps(i), mix(8, 9.4, i / 9), 1, 9 - i);

@@ -24,7 +24,7 @@ function data() {
   const skin = new Float32Array(pos.length * 3); skin.set(pos); skin.set(nrm, pos.length); skin.set(tan, pos.length * 2);
   const f = new Float32Array(sheet.spots.length * FEATHER_FLOATS);
   // quill at the bottom, tip at the top: feathers point along -u, so they are turned half way round
-  sheet.spots.forEach((p, i) => { const k = KINDS[p.id], L = k.len * CM; f.set([0.5 - ((p.y - k.len - mid) * CM) / W, 0.5 + (p.x * CM) / W, 1, 3, L, Math.max(k.out, k.inn) * 1.3 * CM, Math.PI, 0, W, W, 0.37 + 0.041 * i, 1.6, 0, 1, k.barb, k.down, p.id, 0, 0.5, 0.5], i * FEATHER_FLOATS); });
+  sheet.spots.forEach((p, i) => { const k = KINDS[p.id], L = k.len * CM; f.set([0.5 - ((p.y - k.len - mid) * CM) / W, 0.5 + (p.x * CM) / W, 1, 3, L, Math.max(k.out, k.inn) * 1.3 * CM, Math.PI, 0, W, W, 0.30 + 0.071 * i % 0.9, 1.6, 0, 1, k.barb, k.down, p.id, 0, 0.5, 0.5], i * FEATHER_FLOATS); });
   return { skin, f };
 }
 async function start() {
@@ -38,7 +38,7 @@ async function start() {
   const frame = (dt: number, draw = true) => {
     time += dt; const E = 1 - Math.exp(-dt * 12), N = cam.now; if (dt) { N.dist *= Math.pow(cam.dist / N.dist, E); N.at = N.at.map((x, i) => x + (cam.at[i] - x) * E) as V3; }
     cam.pos = [N.at[0], N.at[1], N.dist]; cam.fwd = [0, 0, -1]; cam.right = [1, 0, 0]; cam.up = [0, 1, 0]; const t = cam.tan, a = cam.aspect, nr = N.dist * 0.3, fr = N.dist * 1.5 + 1, z = fr / (fr - nr); u.set([1 / t / a, 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, -z, -1, -N.at[0] / t / a, -N.at[1] / t, z * N.dist - nr * z, N.dist], F.vp);
-    const sun = norm([-0.55, 0.62, 0.72]); u.set(ortho([0, 0, 0], [-sun[0], -sun[1], -sun[2]], W * 0.75, 3), F.svp); u.set([...cam.pos, time], F.cam); u.set([1, 0, 0, t], F.right); u.set([0, 1, 0, a], F.up); u.set([0, 0, -1, 1 / 120], F.fwd); u.set([c.width, c.height, 0, 0], F.res); u.set([...sun, 0.7], F.sun); u.set([1.18, 1.12, 1.04, 0], F.sunCol); u.set([0.36, 0.39, 0.43, 0], F.sky); u.set([0.19, 0.185, 0.18, 0], F.ground); u.set([0, 0, 1, 0], F.gustDir); u.set([9, 9, 9, 0.1], F.touch); u[F.misc + 3] = 24; u[F.gust + 1] = 0.3;
+    const sun = norm([-0.55, 0.62, 0.72]); u.set(ortho([0, 0, 0], [-sun[0], -sun[1], -sun[2]], W * 0.75, 3), F.svp); u.set([...cam.pos, time], F.cam); u.set([1, 0, 0, t], F.right); u.set([0, 1, 0, a], F.up); u.set([0, 0, -1, 1 / 120], F.fwd); u.set([c.width, c.height, 0, 0], F.res); u.set([...sun, 0.7], F.sun); u.set([0.92, 0.91, 0.89, 0], F.sunCol); u.set([0.29, 0.315, 0.345, 0], F.sky); u.set([0.19, 0.185, 0.18, 0], F.ground); u.set([0, 0, 1, 0], F.gustDir); u.set([9, 9, 9, 0.1], F.touch); u[F.misc + 3] = 24; u[F.gust + 1] = 0.3;
     e.frame(u, [time], draw); label();
   };
   // drag to move, pinch or wheel to zoom

@@ -1,4 +1,4 @@
-import { WING_KINDS } from './catalogue.ts';
+import { CM, WING_KINDS } from './catalogue.ts';
 import { wing, type Quill } from './wing.ts';
 /**
  * The wing in three dimensions, in centimetres. In plan each feather is fixed by the rig. What is solved is its height and roll
@@ -15,8 +15,8 @@ export interface Stack { q: Quill[]; n: number; h: Float32Array; r: Float32Array
 const D = Math.PI / 180, sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x: number) => { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 /** Vane width, the same shape the shader draws. */
-export function vaneWidth(kind: number, s: number, inner: boolean) {
-  const k = WING_KINDS[kind], tip = Math.pow(Math.max(1 - Math.pow(s, 4.5 + 8.5 * k.tip), 0), 0.85 - 0.35 * k.tip), root = sm(0.02, 0.085, s) * (0.72 + 0.28 * sm(0.03, 0.24, s)), swell = 0.66 + 0.56 * Math.exp(-(((s - k.peak) / 0.36) ** 2));
+export function vaneWidth(kind: number, s: number, inner: boolean, len: number) {
+  const k = WING_KINDS[kind], b = 0.035 + 0.13 * sm(0.17, 0.34, len * CM), tip = Math.pow(Math.max(1 - Math.pow(s, 5 + 12 * k.tip), 0), 0.80 - 0.34 * k.tip), root = sm(b * 0.75, b + 0.09, s) * (0.74 + 0.26 * sm(b, b + 0.22, s)), swell = 0.66 + 0.56 * Math.exp(-(((s - k.peak) / 0.36) ** 2));
   return (inner ? k.inn * swell : k.out * (Math.abs(k.out - k.inn) < 0.12 * k.inn ? swell : 1.06)) * tip * root;
 }
 export function natural(fold: number): Stack {
@@ -24,8 +24,8 @@ export function natural(fold: number): Stack {
   q.forEach((f, i) => {
     let id = 0; for (const c of f.id) id = id * 31 + c.charCodeAt(0); const e = hash(id % 9973), e2 = hash(id % 7919 + 0.5); S.seed[i] = e;
     // roots sit deeper for flight feathers and climb over the thick front edge; long feathers droop towards the tip
-    const row = f.row, z0 = row === 0 ? -0.30 : row === 1 ? 0.0 : row >= 4 ? 0.75 : row >= 3.2 ? 0.80 : 0.22 + 0.42 * (row - 2), pitch = (row === 0 ? 1.6 : row === 1 ? 2.6 : 4) * D, droop = (row === 0 ? 0.060 : row === 1 ? 0.085 : row >= 3 ? 0.30 : 0.16) * (0.85 + 0.3 * e);
-    for (let k = 0; k < K; k++) { const s = k / (K - 1), j = i * K + k; S.h0[j] = z0 + f.len * (Math.tan(pitch) * s - droop * s * s) + 0.06 * (e2 - 0.5) * s; S.r0[j] = (-0.085 + 0.05 * (e2 - 0.5)) * (1 - 0.35 * s); S.out[j] = vaneWidth(f.kind, Math.max(s, 0.03), false); S.inn[j] = vaneWidth(f.kind, Math.max(s, 0.03), true); }
+    const row = f.row, z0 = row === 0 ? -0.30 : row === 1 ? 0.0 : row >= 4 ? 0.42 : row >= 3.75 && row < 3.85 ? 0.34 : row >= 3.2 ? 0.66 : 0.22 + 0.42 * (row - 2), pitch = (row === 0 ? 1.6 : row === 1 ? 2.6 : 4) * D, droop = (row === 0 ? 0.060 : row === 1 ? 0.085 : row >= 3 ? 0.13 : 0.12) * (0.85 + 0.3 * e);
+    for (let k = 0; k < K; k++) { const s = k / (K - 1), j = i * K + k; S.h0[j] = z0 + f.len * (Math.tan(pitch) * s - droop * s * s) + 0.06 * (e2 - 0.5) * s; S.r0[j] = (-0.085 + 0.05 * (e2 - 0.5)) * (1 - 0.35 * s); S.out[j] = vaneWidth(f.kind, Math.max(s, 0.03), false, f.len); S.inn[j] = vaneWidth(f.kind, Math.max(s, 0.03), true, f.len); }
   });
   S.h.set(S.h0); S.r.set(S.r0); return S;
 }
@@ -75,7 +75,7 @@ export function resolve(fold: number, method: Method, check = true): { S: Stack;
   }
   if (method === 'contact' || method === 'both') {
     // from the layers the springs pull more gently, and towards a coat whose order is already right
-    const both = method === 'both', its = both ? 110 + Math.round(190 * sm(0.7, 1, fold)) : 90; for (let p = 0; p < its; p++) {
+    const both = method === 'both', its = both ? 150 + Math.round(520 * sm(0.55, 1, fold)) : 90; for (let p = 0; p < its; p++) {
       const soft = p < its * (both ? 0.4 : 0.8) ? (both ? 0.018 : 0.045) : 0; // spring back early on, then only clear what is left
       if (soft) for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) { const j = i * K + k, s = k / (K - 1), hold = soft * (1 + 3 * (1 - s)); h[j] += (h0[j] - h[j]) * hold; r[j] += (r0[j] - r[j]) * hold; if (k && k < K - 1) { const e = (h[j - 1] - h0[j - 1] + h[j + 1] - h0[j + 1]) / 2 - (h[j] - h0[j]); h[j] += e * 0.30; } }
       const fwd = p & 1; for (let c0 = 0; c0 < m.cells; c0++) { const c = fwd ? c0 : m.cells - 1 - c0, a = m.start[c], b = m.start[c + 1]; for (let i = a; i < b - 1; i++) { const d = zAt(S, m, i) + GAP - zAt(S, m, i + 1); if (d > 0) { const wa = 1 / (S.q[m.f[i]].len + 4), wb = 1 / (S.q[m.f[i + 1]].len + 4), w = wa + wb; lift(S, m, i, -d * 0.62 * wa / w); lift(S, m, i + 1, d * 0.62 * wb / w); } } }

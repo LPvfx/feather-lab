@@ -14,16 +14,16 @@ export interface Kind {
   down: number;                   // share of the feather that is loose down
   bars: number; pepper: number; dot: number; // cross bars, grey pencilling, tip spot (1 dark with white centre, 0.4 small dark fleck)
   white: number;                  // how far white spreads over the inner vane from the base
-  tone: 'gold' | 'white' | 'ruff' | 'tail';
+  tone: 'gold' | 'white' | 'ruff' | 'tail' | 'edge';
   basis: string;
 }
 const K = (id: string, name: string, len: number, out: number, inn: number, o: Partial<Kind>): Kind => ({ id, name, len, out, inn, peak: 0.6, tip: 0.5, fringe: 0.35, barb: 0.62, perCm: 28.5, down: 0.08, bars: 0, pepper: 0.5, dot: 0, white: 0, tone: 'gold', basis: 'estimated', ...o });
 export const KINDS: Kind[] = [
-  K('p10', 'Primary 10', 24.5, 0.47, 2.37, { peak: 0.7, tip: 0.30, fringe: 0.345, barb: 0.50, perCm: 33.3, bars: 5, pepper: 0.45, white: 0.75, down: 0.04, basis: 'length, vane areas, peak, fringe and barb density measured' }),
-  K('p5', 'Primary 5', 22, 0.85, 2.7, { peak: 0.68, tip: 0.42, fringe: 0.30, barb: 0.52, bars: 5, pepper: 0.5, white: 0.7, down: 0.05, basis: 'barb density measured, sizes estimated' }),
-  K('p1', 'Primary 1', 17.5, 1.05, 2.70, { peak: 0.62, tip: 0.55, fringe: 0.168, barb: 0.55, bars: 4, pepper: 0.5, white: 0.65, down: 0.06, basis: 'asymmetry and fringe measured, length estimated' }),
-  K('s4', 'Secondary 4', 16, 1.2, 2.75, { peak: 0.6, tip: 0.68, fringe: 0.25, barb: 0.58, bars: 4, pepper: 0.55, white: 0.6, down: 0.08, basis: 'barb density measured, sizes estimated' }),
-  K('s8', 'Secondary 8', 15.5, 1.15, 2.8, { peak: 0.6, tip: 0.72, fringe: 0.25, barb: 0.60, bars: 4, pepper: 0.6, white: 0.5, down: 0.1, basis: 'asymmetry measured, length estimated' }),
+  K('p10', 'Primary 10', 24.5, 0.47, 2.37, { peak: 0.7, tip: 0.42, fringe: 0.345, barb: 0.50, perCm: 33.3, bars: 5, pepper: 0.7, white: 1, down: 0, basis: 'length, vane areas, peak, fringe and barb density measured' }),
+  K('p5', 'Primary 5', 22, 0.85, 2.7, { peak: 0.68, tip: 0.60, fringe: 0.30, barb: 0.52, bars: 5, pepper: 0.8, white: 1, down: 0, basis: 'barb density measured, sizes estimated' }),
+  K('p1', 'Primary 1', 16.6, 1.10, 2.75, { peak: 0.66, tip: 0.92, fringe: 0.168, barb: 0.55, bars: 4, pepper: 0.95, white: 1, down: 0, basis: 'asymmetry and fringe measured; bars, white and tip from a photographed primary 2, 15.8 cm long' }),
+  K('s4', 'Secondary 4', 16, 1.2, 2.75, { peak: 0.6, tip: 0.85, fringe: 0.25, barb: 0.58, bars: 4, pepper: 0.95, white: 1, down: 0, basis: 'barb density measured, sizes estimated' }),
+  K('s8', 'Secondary 8', 15.5, 1.15, 2.8, { peak: 0.6, tip: 0.88, fringe: 0.25, barb: 0.60, bars: 4, pepper: 0.95, white: 0.95, down: 0, basis: 'asymmetry measured, length estimated' }),
   K('alula', 'Alula', 8.5, 0.5, 1.3, { peak: 0.55, tip: 0.35, fringe: 0.2, barb: 0.5, bars: 2, pepper: 0.6, white: 0.3 }),
   K('gpc', 'Primary covert', 8.5, 0.8, 1.25, { peak: 0.5, tip: 0.5, fringe: 0.38, barb: 0.55, bars: 1.4, pepper: 0.7, white: 0.35, down: 0.16, basis: 'fringe measured, sizes estimated' }),
   K('gsc', 'Greater covert', 8.5, 1.35, 1.6, { peak: 0.45, tip: 0.62, fringe: 0.5, barb: 0.6, bars: 1.2, pepper: 0.8, dot: 1, white: 0.25, down: 0.22, basis: 'relative width and fringe measured, length estimated' }),
@@ -37,11 +37,11 @@ export const KINDS: Kind[] = [
   K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
 ];
 /** Small coverts of the front edge. On the wing these take the facial disc's slot, since the shader table holds sixteen. */
-export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.50, 0.50, { peak: 0.45, tip: 0.5, fringe: 0.28, barb: 0.46, pepper: 0.75, down: 0.03 });
+export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.50, 0.50, { peak: 0.45, tip: 0.5, fringe: 0.28, barb: 0.46, pepper: 0.75, down: 0.0, tone: 'edge' });
 export const WING_KINDS = KINDS.map((k) => (k.id === 'disc' ? EDGE : k));
 export const kind = (id: string) => WING_KINDS.findIndex((k) => k.id === id);
 const lin = (h: string) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
-const TONES = { gold: ['#ddd2c0', '#a87440', '#8f7456'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#ad763c', '#4a2d18'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
+const TONES = { gold: ['#ddd2c0', '#b57c40', '#97774f'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#ad763c', '#4a2d18'], edge: ['#a87440', '#a87440', '#8f7456'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
 /** Packed for `kinds` in plume.wgsl: five vec4s each. */
 export function packKinds(kinds = KINDS): Float32Array {
   const o = new Float32Array(16 * 20);
