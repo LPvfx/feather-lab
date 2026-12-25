@@ -6,7 +6,7 @@
 <title>Barn owl wing - Feather Lab</title>
 <meta name="description" content="A barn owl's wing, feather by feather, folding from one wrist joint.">
 <meta name="theme-color" content="#3c3f40"><link rel="icon" href="/icon.png" type="image/png">
-<style>html, body { background: #3c3f40 } #ctl { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(340px, calc(100vw - 48px)); color: #f3efe6 } #ctl label { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; font-size: 14px } #ctl label span:last-child { text-align: right } #say2 { margin: 0; text-align: center; font-size: 12px; color: #f3efe6b0 }</style>
+<style>html, body { background: #3c3f40 } #ctl { touch-action: none; padding: 10px 0; position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(340px, calc(100vw - 48px)); color: #f3efe6 } #ctl label { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; font-size: 14px } #ctl label span:last-child { text-align: right } #ctl input { pointer-events: none } #say2 { margin: 0; text-align: center; font-size: 12px; color: #f3efe6b0 }</style>
 </head>
 <body><canvas id="view" role="img" aria-label="A barn owl wing seen from above"></canvas><div id="ctl"><label><span>Spread</span><input id="fold" type="range" min="0" max="1" step="0.001" aria-label="Fold the wing"><span>Folded</span></label><p id="say2"></p></div>
 <div id="sorry" hidden><p>This page needs WebGPU. Try a current version of Safari, Chrome or Edge.</p><p id="why"></p></div>

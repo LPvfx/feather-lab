@@ -45,7 +45,11 @@ async function start() {
   c.onpointerdown = (ev) => { try { c.setPointerCapture(ev.pointerId); } catch { /* synthetic */ } pts.set(ev.pointerId, [ev.clientX, ev.clientY]); };
   c.onpointermove = (ev) => { const p = pts.get(ev.pointerId); if (!p) return; const o = [...pts.entries()].find(([k]) => k !== ev.pointerId)?.[1], w = unit() / pts.size; cam.at = [cam.at[0] - (ev.clientX - p[0]) * w, cam.at[1] + (ev.clientY - p[1]) * w, 0]; if (o) { const a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(ev.clientX - o[0], ev.clientY - o[1]); if (a > 10 && b > 10) zoom(a / b, (ev.clientX + o[0]) / 2, (ev.clientY + o[1]) / 2); } p[0] = ev.clientX; p[1] = ev.clientY; };
   c.onpointerup = c.onpointercancel = (ev) => { pts.delete(ev.pointerId); }; c.onwheel = (ev) => { ev.preventDefault(); zoom(Math.exp(clamp(ev.deltaY, -60, 60) * 0.004), ev.clientX, ev.clientY); };
-  for (const t of ['gesturestart', 'touchmove']) document.addEventListener(t, (ev) => ev.preventDefault(), { passive: false });
+  for (const t of ['gesturestart', 'touchmove']) document.addEventListener(t, (ev) => { if (!(ev.target as HTMLElement).closest?.('#ctl')) ev.preventDefault(); }, { passive: false });
+  // follow the finger anywhere along the control, not only when it lands exactly on the knob
+  const ctl = $('#ctl'); let sliding = -1; const slideTo = (x: number) => { const r = slide.getBoundingClientRect(); goal = clamp((x - r.left - 14) / (r.width - 28), 0, 1); slide.value = String(goal); };
+  ctl.onpointerdown = (ev) => { ev.preventDefault(); sliding = ev.pointerId; try { ctl.setPointerCapture(ev.pointerId); } catch { /* synthetic */ } slideTo(ev.clientX); };
+  ctl.onpointermove = (ev) => { if (ev.pointerId === sliding) slideTo(ev.clientX); }; ctl.onpointerup = ctl.onpointercancel = () => { sliding = -1; };
   addEventListener('resize', size); size(); document.body.classList.add('ready');
   if (q.has('hold')) { (window as unknown as { __fl: object }).__fl = { engine: e, cam, world: { tick: frame, cam, time: 0, set: (x: number) => { goal = x; } } }; return; }
   let last = 0; const loop = (t: number) => { requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } frame(last ? Math.min((t - last) / 1000, 0.05) : 0.016); last = t; }; requestAnimationFrame(loop);
