@@ -1,6 +1,6 @@
 # Design: owl v3
 
-Status: in progress. The live page is still v2 (`src/owl/owlpage.ts`). v3 is developed at `next.html` and replaces `index.html` when it passes `scripts/check.py`.
+Status: this is the design of the main page (`src/owl/page.ts`). `next.html` is a developer page for trying joint values from the address bar, built only with `NEXT=1`.
 
 ## Why v2 is being replaced
 
