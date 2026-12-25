@@ -27,3 +27,12 @@ export function rigOf(j: Joints, breath = 0, method = 0, out = new Float32Array(
   [j.L, j.R].forEach((w, i) => { const s = skeleton(Math.min(1, Math.max(0, w.fold))), c = shoulder(w), o = 28 + i * 24; out.set([...s.elbow, ...s.wrist, ...s.tip, w.fold, w.flex], o); for (let r = 0; r < 3; r++) out.set([c[0][r], c[1][r], c[2][r], SHOULDER[r]], o + 8 + r * 4); out.set([w.wrap, 0, 0, 0], o + 20); });
   return out;
 }
+
+/** The neck as the vertex shader poses it (neckP in rig.wgsl), written again here so tests can measure it. Method 0 turns each point part of the way, 1 blends straight lines, 2 blends and then restores the distance from the axis. */
+export function neckP(p: V3, w: number, h: readonly number[], method: number, pivot: V3 = PIVOT): V3 {
+  const k: V3 = [h[0], h[1], h[2]], r: V3 = [p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], rot = (v: V3, a: number): V3 => { const c = Math.cos(a), s = Math.sin(a), d = dot(k, v) * (1 - c), x: V3 = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]]; return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d]; };
+  if (method < 0.5) { const q = rot(r, h[3] * w); return [pivot[0] + q[0], pivot[1] + q[1], pivot[2] + q[2]]; }
+  const t = rot(r, h[3]), lin: V3 = [r[0] + (t[0] - r[0]) * w, r[1] + (t[1] - r[1]) * w, r[2] + (t[2] - r[2]) * w]; if (method < 1.5) return [pivot[0] + lin[0], pivot[1] + lin[1], pivot[2] + lin[2]];
+  const a = dot(k, lin), pe: V3 = [lin[0] - k[0] * a, lin[1] - k[1] * a, lin[2] - k[2] * a], a0 = dot(k, r), want = Math.hypot(r[0] - k[0] * a0, r[1] - k[1] * a0, r[2] - k[2] * a0), g = want / Math.max(Math.hypot(...pe), 1e-5);
+  return [pivot[0] + k[0] * a + pe[0] * g, pivot[1] + k[1] * a + pe[1] * g, pivot[2] + k[2] * a + pe[2] * g];
+}

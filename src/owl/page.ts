@@ -8,12 +8,13 @@ import { add, clamp, cross, mix, mul, norm, smooth, type V3 } from '../app/math'
 import { ALL_KINDS, CM, packKinds } from './catalogue';
 import { buildOwl, type Owl } from './build';
 import { rigOf, type Joints } from './rigmath';
+import { LIGHT } from './light';
 import { Player, POSES, length } from './moves';
 import type { View } from './props';
 
 const q = new URLSearchParams(location.search), D = Math.PI / 180, $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 /** Where to stand for each pose, in degrees round and up. Upright screens stand further round, so open wings fit. */
-const VIEW: Record<string, [number, number]> = { bind: [-38, 16], perched: [-98, 4], ruffled: [-62, 5], stretch: [-112, 6], mantle: [-48, 11], spread: [-30, 7] }, TALL: Record<string, number> = { bind: -52, spread: -24, mantle: -52 }, NECK = { dual: 0, linear: 1, volume: 2 } as const;
+const VIEW: Record<string, [number, number]> = { bind: [-38, 16], perched: [-112, 4], ruffled: [-62, 5], stretch: [-78, 8], mantle: [-35, 26], spread: [-30, 7] }, TALL: Record<string, number> = { bind: -58, spread: -24, mantle: -40 }, NECK = { dual: 0, linear: 1, volume: 2 } as const;
 async function start() {
   let c = $<HTMLCanvasElement>('#view'); const phone = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, hold = q.has('hold');
   const [layers, volume] = await Promise.all(['/layers.bin', '/volume.bin'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + ' did not load'); return r.arrayBuffer(); })));
@@ -46,8 +47,8 @@ async function start() {
     const high = 14.6 - 0.55 * now.sink + 2.0 * now.lean; cam.high += (high - cam.high) * ce0; cam.back += (1 - out - cam.back) * ce0;
     const bar = 118 / innerHeight, fit = Math.max(cam.wide * CM / 2 / tan / aspect, 37 * CM / 2 / tan / (1 - bar)) * 1.10, d = fit * cam.zoom, ce = Math.cos(cam.el), dir: V3 = [Math.sin(cam.az) * ce, Math.sin(cam.el), Math.cos(cam.az) * ce], fwd = mul(dir, -1), right = norm(cross(fwd, [0, 1, 0])), up = cross(right, fwd), away = smooth(0.35, 1, cam.zoom);
     const mid = add([0, cam.high * CM, -3.6 * CM * cam.back], add(mul(right, cam.pan[0]), mul(up, cam.pan[1] - d * tan * bar * away))), pos = add(mid, mul(dir, d)); u.set(project(pos, right, up, fwd, tan, aspect, Math.max(0.02, d * 0.12), d + 6), F.vp);
-    const half = mix(0.50, 1.12, clamp(out * 2.2, 0, 1)), sun = norm([-0.46, 0.78, 0.50]), lit = mul([0, 14 - now.sink, -3], CM); u.set(ortho(lit, mul(sun, -1), half, 2.4), F.svp); u.set(ortho(lit, [0, -1, 0], half, 2.4), F.skyVp); u.set([2.3 * CM / half / 2, lid, 0, 0], F.look); // the sky is blurred over about two centimetres
-    u.set([...pos, time], F.cam); u.set([...right, tan], F.right); u.set([...up, aspect], F.up); u.set([...fwd, 1 / 120], F.fwd); u.set([c.width, c.height, 0, 0], F.res); u.set([...sun, 0.7], F.sun); u.set([0.95, 0.89, 0.78, 0], F.sunCol); u.set([0.40, 0.44, 0.47, 0], F.sky); u.set([0.150, 0.185, 0.100, 0], F.ground);
+    const half = mix(0.50, 1.12, clamp(out * 2.2, 0, 1)), sun = norm(LIGHT.sun), lit = mul([0, 14 - now.sink, -3], CM); u.set(ortho(lit, mul(sun, -1), half, 2.4), F.svp); u.set(ortho(lit, [0, -1, 0], half, 2.4), F.skyVp); u.set([2.3 * CM / half / 2, lid, phone ? 4 : 8, 0], F.look); // the sky is blurred over about two centimetres
+    u.set([...pos, time], F.cam); u.set([...right, tan], F.right); u.set([...up, aspect], F.up); u.set([...fwd, 1 / 120], F.fwd); u.set([c.width, c.height, 0, 0], F.res); u.set([...sun, 0.7], F.sun); u.set(LIGHT.sunCol, F.sunCol); u.set(LIGHT.sky, F.sky); u.set(LIGHT.ground, F.ground);
     e.frame(u, rig, draw); first = false; dist = d; js += (performance.now() - began - js) * 0.05; tell();
   };
 

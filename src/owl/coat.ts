@@ -25,7 +25,7 @@ export function dish(x: number, y: number) {
   const r = Math.hypot(x, y), R = discR(Math.atan2(x, y)), q = Math.min(1, r / R), eye = Math.exp(-(((Math.abs(x) - 2.0) / 1.5) ** 2 + ((y - 0.9) / 1.5) ** 2)), run = sm(-3.6, -1.4, y) * (1 - 0.8 * sm(1.6, 4.3, y)), w = mix(0.55, 0.95, 1 - sm(-2, 2.5, y));
   return 0.70 * (1 - q * q) - 0.80 * eye + 1.30 * run * Math.exp(-((x / w) ** 2)) + 0.10 * sm(0.88, 1, q);
 }
-export const EYE = { x: 2.05, y: 0.85, r: 0.74 };
+export const EYE = { x: 2.0, y: 0.75, r: 1.5 };
 export const LEGS = { ankle: [2.35, 1.0, 0.05] as V3 };
 /** The frame and curvature of the bend that wraps a flat wing onto the bird: folded, it follows the flank; open, it lies almost flat. */
 export function wingBend(r: WingRig, place = (v: V3, _dir?: boolean): V3 => v): number[] {
@@ -65,7 +65,7 @@ export class Coat {
   private sowDisc() {
     const R = rng(11), kind = kindOf('disc'), pts: [number, number][] = []; for (let tries = 0; tries < 30000 && pts.length < 900; tries++) { const x = (R() - 0.5) * 10.4, y = (R() - 0.5) * 9.8, r = Math.hypot(x, y) / discR(Math.atan2(x, y)); if (r > 0.97) continue; const e = Math.hypot(Math.abs(x) - EYE.x, y - EYE.y); if (e < 0.64) continue; if (Math.abs(x) < 0.25 && y < -2.25 && y > -3.1) continue; if (pts.some((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < 0.052)) continue; pts.push([x, y]); }
     for (const [x, y] of pts) {
-      const s = Math.sign(x) || 1, ex = Math.abs(x) - EYE.x, ey = y - EYE.y, el = Math.hypot(ex, ey), ridge = Math.exp(-((x / 1.0) ** 2)) * sm(-3.2, -1.6, y), r = Math.hypot(x, y) / discR(Math.atan2(x, y)); if (r < 0.62 && !(Math.abs(x) < 0.9 && y < -0.5 && y > -3.3)) continue; // the middle of the face is drawn as felt on the mesh itself
+      const s = Math.sign(x) || 1, ex = Math.abs(x) - EYE.x, ey = y - EYE.y, el = Math.hypot(ex, ey), ridge = Math.exp(-((x / 1.0) ** 2)) * sm(-3.2, -1.6, y), r = Math.hypot(x, y) / discR(Math.atan2(x, y)); continue; // the face is felt drawn on the mesh itself
       let dx = ex / el, dy = ey / el; const mid = 1 - sm(0.7, 1.75, Math.abs(x)); dx = mix(dx, 0.05 + 0.22 * Math.abs(x), mid); dy = mix(dy, -1, mid); const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; let len = mix(1.2, 2.3, sm(0.8, 3.0, el)) * (0.85 + 0.3 * R()) * (1 - 0.25 * ridge); const over = (l: number) => Math.hypot(x + dx * s * l, y + dy * l) - 0.955 * discR(Math.atan2(x + dx * s * l, y + dy * l)); while (len > 0.5 && over(len) > 0) len -= 0.05;
       // rusty wash in front of each eye, running towards the bill
       const rust = Math.exp(-(((Math.abs(x) - 1.25) / 0.40) ** 2 + ((y + 0.05) / 0.85) ** 2)); this.disc.push({ kind, len, seed: R(), tint: Math.max(0, 1 - 1.15 * rust * (0.7 + 0.6 * R())), x, y, dx: dx * s, dy, rank: el + 2.0 * ridge * 0, hw: wide(kind) });

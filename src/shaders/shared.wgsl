@@ -9,18 +9,18 @@ fn shadow(p: vec3f, n: vec3f) -> f32 { return shadowSoft(p, n, 0.0); }
 /** Share of the sky that reaches a point, from a wide blur of the picture taken from above. */
 fn skySeen(p: vec3f, n: vec3f) -> f32 {
   let q = F.skyVp * vec4f(p + n * 0.024 + vec3f(0.0, 0.012, 0.0), 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; let r = F.look.x; var s = 0.0;
-  for (var i = 0; i < 8; i++) { let a = f32(i) * 2.399963; let d = sqrt((f32(i) + 0.5) / 8.0) * r; let c = uv + vec2f(cos(a), sin(a)) * d; s += mix(1.0, textureSampleCompareLevel(shadowT, shadowS, vec2f(clamp(c.x, 0.002, 0.998) * 0.5 + 0.5, c.y), q.z - 0.004 * d / max(r, 1e-5)), inMap(c)); }
-  return mix(0.30, 1.0, s / 8.0); }
+  let taps = select(i32(F.look.z), 8, F.look.z < 1.5); for (var i = 0; i < taps; i++) { let a = f32(i) * 2.399963; let d = sqrt((f32(i) + 0.5) / f32(taps)) * r; let c = uv + vec2f(cos(a), sin(a)) * d; s += mix(1.0, textureSampleCompareLevel(shadowT, shadowS, vec2f(clamp(c.x, 0.002, 0.998) * 0.5 + 0.5, c.y), q.z - 0.004 * d / max(r, 1e-5)), inMap(c)); }
+  return mix(0.30, 1.0, s / f32(taps)); }
 struct SO { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f }
 @fragment fn solidFS(o: SO) -> @location(0) vec4f {
   let fw = fwidth(o.uv); var n = normalize(o.n); let V = normalize(F.cam.xyz - o.p); var a = o.c.xyz; var m = o.c.w; var gloss = 0.25; var pw = 40.0; var ao = 1.0;
   if (m > 7.5) { if (F.look.y < 0.01 || o.uv.x > 0.06 + 0.94 * F.look.y) { discard; } m = 0.0; } // eyelid: drawn as far down as the frame says
   if (m > 6.5) { gloss = 0.0; ao = 1.15; a = a * (0.92 + 0.16 * noise2(o.uv * vec2f(9.0, 60.0)));
   } else if (m > 5.5) { // the face: short dense feathers that read as felt, combed away from each eye
-    let x = o.uv.x; let y = o.uv.y; let ex = abs(x) - 2.05; let ey = y - 0.85; let er = length(vec2f(ex, ey)); let ang = atan2(ey, ex);
-    let comb = noise2(vec2f(ang * 26.0 + sign(x) * 9.0, er * 1.6)) * 0.6 + noise2(vec2f(ang * 70.0, er * 4.0 + 3.0)) * 0.4;
-    var c = vec3f(0.80, 0.775, 0.725) * (0.90 + 0.14 * comb); let rust = exp(-(pow((abs(x) - 1.25) / 0.42, 2.0) + pow((y + 0.05) / 0.9, 2.0)));
-    c = mix(c, vec3f(0.42, 0.25, 0.14), rust * 0.75 * (0.7 + 0.6 * comb)); let wide = 1.0 - smoothstep(0.7, 2.7, er); a = mix(c, c * vec3f(1.0, 0.90, 0.78), wide) * mix(1.0, 0.87, wide) * mix(1.0, 0.50, 1.0 - smoothstep(0.60, 1.05, er)); gloss = 0.0;
+    let x = o.uv.x; let y = o.uv.y; let ex = abs(x) - 2.0; let ey = y - 0.75; let er = length(vec2f(ex, ey)); let ang = atan2(ey, ex);
+    let comb = noise2(vec2f(ang * 26.0 + sign(x) * 9.0, er * 1.6)) * 0.6 + noise2(vec2f(ang * 120.0, er * 5.0 + 3.0)) * 0.4;
+    var c = vec3f(0.80, 0.775, 0.725) * (0.92 + 0.11 * comb); let rust = exp(-(pow((abs(x) - 1.12) / 0.40, 2.0) + pow((y + 0.45) / 1.2, 2.0)));
+    c = mix(c, vec3f(0.42, 0.25, 0.14), rust * 0.90 * (0.7 + 0.6 * comb)); let rid = exp(-pow((abs(x) - 0.66) / 0.36, 2.0)) * smoothstep(-3.5, -2.3, y) * (1.0 - smoothstep(0.6, 2.8, y)); let brow = exp(-(pow((abs(x) - 2.0) / 1.4, 2.0) + pow((y - 1.85) / 0.6, 2.0))); c = c * (1.0 - 0.22 * rid - 0.11 * brow); let wide = 1.0 - smoothstep(0.7, 2.7, er); a = mix(c, c * vec3f(1.0, 0.95, 0.88), wide) * mix(1.0, 0.93, wide) * mix(1.0, 0.50, 1.0 - smoothstep(0.80, 1.20, er)); gloss = 0.0;
   } else if (m > 3.5) { // clay, with the mesh drawn on it
     let w = fw + 1e-5; let g = abs(fract(o.uv + 0.5) - 0.5) / w; let line = (1.0 - smoothstep(0.6, 1.5, min(g.x, g.y))) * select(0.75, 0.0, m > 4.5) * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); a = mix(a, vec3f(0.03), line); gloss = 0.10; pw = 24.0;
   } else if (m > 2.5) { // bark with ridges and lichen
@@ -31,8 +31,8 @@ struct SO { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n
     n = normalize(n + normalize(cross(n, vec3f(0.0, 1.0, 0.02))) * (f2 - fibre) * 2.4 * (1.0 - top)); let grain = mix(mix(0.50, 1.22, fibre) * (1.0 - 0.72 * crack), mix(0.80, 1.08, ring) * (1.0 - 0.6 * split), top); a = a * grain;
     let mp = select(vec2f(o.uv.y * 22.0, h * 0.42), o.p.xz * 26.0, top > 0.5); let damp = noise2(mp) * 0.6 + noise2(mp * 3.7 + 5.0) * 0.4; let li = smoothstep(0.52, 0.70, damp + 0.30 * smoothstep(-6.0, 0.3, h) * (1.0 - top) - 0.12 - 0.02 * top); a = mix(a, vec3f(0.115, 0.150, 0.055) * (0.55 + 0.9 * noise2(mp * 11.0)), li * 0.85); gloss = 0.03; ao = 0.95;
   } else if (m > 1.5) { gloss = 1.6; pw = 420.0; let d = o.uv.x; let pupil = smoothstep(0.72, 0.76, d); a = mix(a * (0.55 + 0.7 * smoothstep(0.5, 0.74, d)) * smoothstep(0.28, 0.42, d), vec3f(0.002), pupil); }
-  else { let ring = noise2(o.uv * vec2f(30.0, 60.0)); a = a * (0.85 + 0.3 * ring); if (a.x > 0.6) { ao = 1.25; } }
-  let L = F.sun.xyz; let H = normalize(L + V); let sh = shadowSoft(o.p, n, select(select(0.0, 0.012, m > 5.5), 0.03, m > 6.5)); let nl = clamp(dot(n, L), 0.0, 1.0); let fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  else { let ring = noise2(o.uv * vec2f(30.0, 60.0)); a = a * (0.85 + 0.3 * ring); if (a.x > 0.6) { ao = 1.25; } if (a.x < 0.06) { gloss = 0.02; } }
+  let L = F.sun.xyz; let H = normalize(L + V); let sh = mix(1.0, shadowSoft(o.p, n, select(select(0.0, 0.012, m > 5.5), 0.03, m > 6.5)), select(1.0, 0.45, m > 5.5 && m < 6.5)); let felt = m > 5.5 && m < 6.5; let nl = select(clamp(dot(n, L), 0.0, 1.0), clamp((dot(n, L) + 0.55) / 1.55, 0.0, 1.0), felt); let fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao * skySeen(o.p, n)) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * (fr * min(gloss * 1.5, 1.0) + select(0.0, 0.07, m > 1.5 && m < 2.5) * smoothstep(0.35, 0.75, reflect(-V, n).y));
   let far = smoothstep(1.6, 7.5, length(o.p)) * 0.92; return vec4f(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, far)), 1.0);
 }

@@ -7,7 +7,7 @@ import { RING_AT } from './rings.ts';
  */
 const D = Math.PI / 180, N = 72, R = Array.from({ length: N + 1 }, (_, i) => { const [z, y, tilt, a, b, f] = RING_AT.map((k) => k(i / N)); return { z, y, c: Math.cos(tilt * D), s: Math.sin(tilt * D), a, b, f }; });
 /** Down the middle of the leg from inside the belly to the ankle, and how thick it is there with its feathers' skin. */
-export const LEG_X = curve([[0, 2.0], [0.5, 2.25], [1, 2.35]]), LEG_Y = curve([[0, 8.0], [0.35, 5.6], [0.7, 3.0], [1, 1.0]]), LEG_Z = curve([[0, -1.9], [0.35, -1.35], [0.7, -0.65], [1, 0.05]]), LEG_R = curve([[0, 2.7], [0.25, 2.25], [0.5, 1.45], [0.75, 0.88], [1, 0.62]]);
+export const LEG_X = curve([[0, 2.0], [0.5, 2.25], [1, 2.35]]), LEG_Y = curve([[0, 8.0], [0.35, 5.6], [0.7, 3.0], [1, 1.0]]), LEG_Z = curve([[0, -1.9], [0.35, -1.35], [0.7, -0.65], [1, 0.05]]), LEG_R = curve([[0, 2.7], [0.25, 2.15], [0.5, 1.2], [0.75, 0.70], [1, 0.52]]);
 export const legAt = (t: number, side: number): V3 => [side * LEG_X(t), LEG_Y(t), LEG_Z(t)];
 const smin = (a: number, b: number, k: number) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k / 4; };
 function trunk(x: number, y: number, z: number) {
