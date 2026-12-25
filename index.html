@@ -3,40 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Feather Lab</title>
-<meta name="description" content="Groom a bird's feathers with your finger. Every feather is grown and moved by code.">
-<meta name="theme-color" content="#39422f">
-<link rel="icon" href="/icon.png" type="image/png">
-<link rel="apple-touch-icon" href="/icon.png">
+<title>Feather Lab: a barn owl</title>
+<meta name="description" content="A barn owl built feather by feather in code. Turn it, and it keeps watching you.">
 <link rel="canonical" href="https://feathers.thebigdayplan.com/">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Feather Lab">
-<meta property="og:description" content="Groom a bird's feathers with your finger. Every feather is grown and moved by code.">
-<meta property="og:url" content="https://feathers.thebigdayplan.com/">
-<meta property="og:image" content="https://feathers.thebigdayplan.com/social.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A close view of a starling's glossy, pale-tipped feathers">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website"><meta property="og:title" content="Feather Lab: a barn owl"><meta property="og:description" content="A barn owl built feather by feather in code. Turn it, and it keeps watching you.">
+<meta property="og:url" content="https://feathers.thebigdayplan.com/"><meta property="og:image" content="https://feathers.thebigdayplan.com/social.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A barn owl with a white heart-shaped face standing on a post"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5b6153"><link rel="icon" href="/icon.png" type="image/png"><link rel="apple-touch-icon" href="/icon.png">
+<style>html, body { background: #5b6153 } #poses { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 5px; width: min(460px, calc(100vw - 24px)); }
+#poses button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 1px; border: 0; border-radius: 12px; background: #20261dbd; font-size: 13px; line-height: 1.15 } #poses button[aria-pressed=true] { background: #f3efe6; color: #20261d }
+#poses #open { position: static; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 12px; padding: 0 } #lab { bottom: calc(70px + env(safe-area-inset-bottom)); right: 50%; transform: translate(50%, 10px); width: min(460px, calc(100vw - 24px)) } #lab.open { transform: translate(50%, 0) }
+#lab h2 { margin: 2px 0 6px; font-size: 13px; font-weight: 500; color: #f3efe6c8 } .five { grid-template-columns: repeat(5, 1fr) } .three { grid-template-columns: repeat(3, 1fr) } #say2 { margin: 4px 0 10px; font-size: 13px; min-height: 38px } #lab a { color: inherit; font-size: 13px; display: inline-flex; min-height: 44px; align-items: center; margin-right: 18px } #lab .row { margin-bottom: 12px } #red[aria-pressed=true] { background: #b3261e !important; color: #fff !important }</style>
 </head>
 <body>
-<canvas id="view"></canvas>
-<pre id="debug" hidden></pre>
-<button id="open" type="button" aria-controls="panel" aria-expanded="false" aria-label="Open controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C7 13 11 9 17 6M6.5 15.5C5 9 11 3 20 4c1 8-5 14-12 12.5M10 11l-1-4M13 8.6V5M12 13l4 .6M15 10.4l3.4-.4"/></svg></button>
-<div id="panel" class="panel" role="group" aria-label="Controls">
-  <div id="species" class="row four"></div>
-  <div class="row two"><button type="button" data-tool="stroke">Stroke</button><button type="button" data-tool="groom">Groom</button></div>
-  <div id="groomset" hidden>
-    <label>Length<input id="length" type="range" min="0.5" max="1.9" step="0.01"></label>
-    <label>Curl<input id="curl" type="range" min="-1" max="1" step="0.01"></label>
-    <button type="button" id="clear" class="wide">Undo all grooming</button>
-  </div>
-  <label>Brush<input id="brush" type="range" min="0" max="1" step="0.01"></label>
-  <label>Wind<input id="wind" type="range" min="0" max="1" step="0.01"></label>
-  <label>Light<input id="light" type="range" min="0" max="1" step="0.01"></label>
-  <div class="row four end"><button type="button" id="blow">Blow</button><button type="button" id="sound">Sound</button><button type="button" id="reset">Reset</button><button type="button" id="share">Share</button></div>
+<canvas id="view" role="img" aria-label="A barn owl standing on a post"></canvas><pre id="debug" hidden></pre>
+<div id="poses" role="group" aria-label="Pose"><button type="button" data-pose="perched">Perched</button><button type="button" data-pose="ruffled">Ruffled</button><button type="button" data-pose="mantle">Half open</button><button type="button" data-pose="spread">Spread</button><button type="button" data-pose="bind">Bind</button>
+<button id="open" type="button" aria-controls="lab" aria-expanded="false" aria-label="Compare methods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5"/></svg></button></div>
+<div id="lab" class="panel" role="group" aria-label="Compare methods">
+  <h2>Keeping wing feathers apart</h2><div class="row five"><button type="button" data-method="none">Nothing</button><button type="button" data-method="layers">Layers</button><button type="button" data-method="pushout">Push-out</button><button type="button" data-method="contact">Contact</button><button type="button" data-method="both">Combined</button></div>
+  <h2>Keeping the neck full as the head turns</h2><div class="row three"><button type="button" data-skin="linear">Plain blend</button><button type="button" data-skin="dual">Dual quaternion</button><button type="button" data-skin="volume">Volume kept</button></div>
+  <p id="say2" role="status"></p><div class="row two"><button type="button" id="turn">Turn the head</button><button type="button" id="red">Crossings in red</button></div><a href="/wing">Wing on its own</a><a href="/feathers">Feather types</a>
 </div>
-<p id="say" role="status"></p>
-<div id="sorry" hidden><p>Feather Lab needs WebGPU or WebGL 2, and this browser has neither switched on.</p><p>Try a current version of Safari, Chrome, Edge or Firefox.</p><p id="why"></p></div>
-<script type="module" src="/src/main.ts"></script>
+<div id="sorry" hidden><p>This page needs WebGPU. Try a current version of Safari, Chrome or Edge.</p><p id="why"></p></div>
+<script type="module" src="/src/owl/owlpage.ts"></script>
 </body>
 </html>

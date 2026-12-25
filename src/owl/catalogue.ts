@@ -14,7 +14,8 @@ export interface Kind {
   down: number;                   // share of the feather that is loose down
   bars: number; pepper: number; dot: number; // cross bars, grey pencilling, tip spot (1 dark with white centre, 0.4 small dark fleck)
   white: number;                  // how far white spreads over the inner vane from the base
-  tone: 'gold' | 'white' | 'ruff' | 'tail' | 'edge';
+  tone: 'gold' | 'white' | 'ruff' | 'tail' | 'edge' | 'crown';
+  loose?: number;                 // barbs that do not hook together, 0..1
   basis: string;
 }
 const K = (id: string, name: string, len: number, out: number, inn: number, o: Partial<Kind>): Kind => ({ id, name, len, out, inn, peak: 0.6, tip: 0.5, fringe: 0.35, barb: 0.62, perCm: 28.5, down: 0.08, bars: 0, pepper: 0.5, dot: 0, white: 0, tone: 'gold', basis: 'estimated', ...o });
@@ -29,22 +30,27 @@ export const KINDS: Kind[] = [
   K('gsc', 'Greater covert', 8.5, 1.35, 1.6, { peak: 0.45, tip: 0.62, fringe: 0.5, barb: 0.6, bars: 1.2, pepper: 0.8, dot: 1, white: 0.25, down: 0.22, basis: 'relative width and fringe measured, length estimated' }),
   K('rc', 'Tail, centre', 12.5, 1.75, 1.75, { peak: 0.55, tip: 0.72, fringe: 0.3, barb: 0.55, bars: 4, pepper: 0.55, dot: 0.5, white: 0.1, tone: 'tail', down: 0.07 }),
   K('ro', 'Tail, outer', 12, 0.95, 2.1, { peak: 0.6, tip: 0.55, fringe: 0.3, barb: 0.52, bars: 4, pepper: 0.2, white: 0.85, tone: 'tail', down: 0.07 }),
-  K('scap', 'Scapular', 7, 1.2, 1.25, { peak: 0.42, tip: 0.5, fringe: 0.6, barb: 0.55, pepper: 1, dot: 1, down: 0.42 }),
+  K('scap', 'Scapular', 7, 1.2, 1.25, { peak: 0.42, tip: 0.5, fringe: 0.6, barb: 0.55, pepper: 1.25, dot: 1, down: 0.42 }),
   K('back', 'Back', 5, 0.9, 0.9, { peak: 0.42, tip: 0.45, fringe: 0.55, barb: 0.5, pepper: 0.9, dot: 1, down: 0.5 }),
-  K('breast', 'Breast', 5, 1.0, 1.0, { peak: 0.45, tip: 0.5, fringe: 0.75, barb: 0.48, pepper: 0, dot: 0.4, down: 0.5, tone: 'white' }),
-  K('ruff', 'Ruff', 2.6, 0.30, 0.30, { peak: 0.6, tip: 0.6, fringe: 0.06, barb: 0.42, perCm: 46, pepper: 0, down: 0.15, tone: 'ruff' }),
-  K('disc', 'Facial disc', 3, 0.42, 0.42, { peak: 0.5, tip: 0.25, fringe: 0.4, barb: 0.45, perCm: 14, pepper: 0, down: 0.05, tone: 'white' }),
+  K('breast', 'Breast', 5, 1.0, 1.0, { peak: 0.45, tip: 0.35, fringe: 1.0, barb: 0.40, perCm: 20, pepper: 0, dot: 0.4, down: 0.5, tone: 'white', loose: 0.6 }),
+  K('ruff', 'Ruff', 1.5, 0.20, 0.20, { peak: 0.6, tip: 0.6, fringe: 0.06, barb: 0.42, perCm: 46, pepper: 0, down: 0.15, tone: 'ruff' }),
+  K('disc', 'Facial disc', 1.8, 0.30, 0.30, { peak: 0.5, tip: 0.3, fringe: 0.5, barb: 0.26, perCm: 34, pepper: 0, down: 0.05, tone: 'edge' }),
   K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
 ];
 /** Small coverts of the front edge. On the wing these take the facial disc's slot, since the shader table holds sixteen. */
 export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.50, 0.50, { peak: 0.45, tip: 0.5, fringe: 0.28, barb: 0.46, pepper: 0.75, down: 0.0, tone: 'edge' });
+/** Head and nape: small, soft, pale gold with a fine dark fleck. Legs: short white bristly feathers down to the toes. */
+const CROWN: Kind = K('crown', 'Crown and nape', 2.4, 0.52, 0.52, { peak: 0.5, tip: 0.5, fringe: 0.42, barb: 0.42, pepper: 0.25, dot: 0.4, down: 0.12, tone: 'crown', loose: 0.25 });
+const LEG: Kind = K('leg', 'Leg', 1.7, 0.30, 0.30, { peak: 0.5, tip: 0.3, fringe: 0.4, barb: 0.40, perCm: 20, pepper: 0, down: 0.3, tone: 'white', loose: 0.7 });
+/** Every kind on the whole owl. */
+export const ALL_KINDS = [...KINDS, EDGE, CROWN, LEG];
 export const WING_KINDS = KINDS.map((k) => (k.id === 'disc' ? EDGE : k));
 export const kind = (id: string) => WING_KINDS.findIndex((k) => k.id === id);
 const lin = (h: string) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
-const TONES = { gold: ['#ddd2c0', '#b57c40', '#97774f'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#ad763c', '#4a2d18'], edge: ['#a87440', '#a87440', '#8f7456'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
+const TONES = { gold: ['#ddd2c0', '#b57c40', '#97774f'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#c49a62', '#5a3a20'], crown: ['#cba36c', '#c9995c', '#c39a68'], edge: ['#b98a55', '#b98a55', '#9c8260'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
 /** Packed for `kinds` in plume.wgsl: five vec4s each. */
 export function packKinds(kinds = KINDS): Float32Array {
-  const o = new Float32Array(16 * 20);
-  kinds.forEach((k, i) => { const [a, b, c] = TONES[k.tone].map(lin); o.set([...a, k.fringe * CM, ...b, k.pepper, ...c, k.dot, k.bars, k.white, k.peak, k.tip, k.out * CM, k.inn * CM, k.perCm / CM, k.id === 'disc' ? 1 : 0], i * 20); });
+  const o = new Float32Array(20 * 20);
+  kinds.forEach((k, i) => { const [a, b, c] = TONES[k.tone].map(lin); o.set([...a, k.fringe * CM, ...b, k.pepper, ...c, k.dot, k.bars, k.white, k.peak, k.tip, k.out * CM, k.inn * CM, k.perCm / CM, k.loose ?? (k.id === 'disc' ? 1 : 0)], i * 20); });
   return o;
 }

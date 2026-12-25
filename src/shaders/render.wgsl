@@ -2,7 +2,7 @@
 @group(0) @binding(1) var skinT: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> feathers: array<Feather>;
 @group(0) @binding(3) var<storage, read> poses: array<Pose>;
-@group(0) @binding(4) var<uniform> regions: array<vec4f, 80>;
+@group(0) @binding(4) var<uniform> regions: array<vec4f, 100>;
 @group(1) @binding(0) var shadowT: texture_depth_2d;
 @group(1) @binding(1) var shadowS: sampler_comparison;
 fn skinAt(x: i32, y: i32) -> vec4f { return textureLoad(skinT, vec2i(x, y), 0); }
@@ -53,7 +53,7 @@ fn skinVert(i: u32) -> SO { let s = i32(i / 3136u); let k = i % 3136u; let u = f
   } else if (m > 1.5) { gloss = 1.6; pw = 420.0; let d = o.uv.x; let pupil = smoothstep(0.72, 0.76, d); a = mix(a * (0.55 + 0.7 * smoothstep(0.5, 0.74, d)) * smoothstep(0.28, 0.42, d), vec3f(0.002), pupil); }
   else { let ring = noise2(o.uv * vec2f(30.0, 60.0)); a = a * (0.85 + 0.3 * ring); }
   let L = F.sun.xyz; let H = normalize(L + V); let sh = shadow(o.p, n); let nl = clamp(dot(n, L), 0.0, 1.0); let fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
-  let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * (fr * min(gloss * 1.5, 1.0) + select(0.0, 0.30, m > 1.5 && m < 2.5) * smoothstep(0.35, 0.75, reflect(-V, n).y));
+  let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * (fr * min(gloss * 1.5, 1.0) + select(0.0, 0.07, m > 1.5 && m < 2.5) * smoothstep(0.35, 0.75, reflect(-V, n).y));
   let far = smoothstep(1.6, 7.5, length(o.p)) * 0.92; return vec4f(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, far)), 1.0);
 }
 
@@ -109,3 +109,29 @@ fn quillAt(i: u32, at: vec2f, pad: f32) -> FO {
   if (F.res.w > 0.5) { alb = mix(alb, vec3f(0.75, 0.02, 0.02), f.e.w); }
   return vec4f(tone(plumeShade(o.p, o.n, o.t, side, f.b.w, v, o.sx.x, alb, shadow(o.p, normalize(o.n)), 0.0)), v.cover);
 }
+
+// ---- feathers on the whole owl: a cubic through four points, three normals (src/owl/coat.ts)
+//   feather a..d: point, then kind, length, half width (negative on the bird's right), seed   e: barb angle, down, highlight, whiteness
+//   pose a: normal at the root, cup   b: normal at the tip, pale below   g: normal a third along
+fn coatAt(i: u32, at: vec2f, pad: f32) -> FO {
+  let f = feathers[i]; let q = poses[i]; var k = kindRow(u32(f.a.w)); k.e.x = k.e.x * q.g.w; k.e.y = k.e.y * q.g.w; let s = at.x - sin(at.x * 6.28318) * 0.115; let L = f.b.w; let hand = sign(f.c.w); let side = select(-1.0, 1.0, at.y > 0.0) * hand; let x = at.y * (vaneWidth(k, s, side, L) + pad * L);
+  let w = vec4f((1.0 - 3.0 * s) * (1.0 - 1.5 * s) * (1.0 - s), 9.0 * s * (1.0 - 1.5 * s) * (1.0 - s), -4.5 * s * (1.0 - 3.0 * s) * (1.0 - s), s * (1.0 - 3.0 * s) * (1.0 - 1.5 * s));
+  let d = vec4f(-5.5 + 18.0 * s - 13.5 * s * s, 9.0 - 45.0 * s + 40.5 * s * s, -4.5 + 36.0 * s - 40.5 * s * s, 1.0 - 9.0 * s + 13.5 * s * s);
+  let c = f.a.xyz * w.x + f.b.xyz * w.y + f.c.xyz * w.z + f.d.xyz * w.w; let t = normalize(f.a.xyz * d.x + f.b.xyz * d.y + f.c.xyz * d.z + f.d.xyz * d.w);
+  let n0 = normalize(q.a.xyz * (1.0 - s) * (1.0 - 3.0 * s) + q.g.xyz * 4.5 * s * (1.0 - s) + q.b.xyz * s * (1.5 * s - 0.5)); let b = normalize(cross(n0, t)); let n = cross(t, b); var o: FO;
+  o.p = c + b * x - n * (q.a.w * x * x * 0.5); o.t = t; o.n = normalize(n + b * q.a.w * x); o.sx = vec2f(s, x / abs(f.c.w)); o.size = vec2f(L, abs(f.c.w)); o.st = vec2f(0.0); o.id = i; return o; }
+@vertex fn coatVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = coatAt(i, sx, 0.012); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
+@vertex fn coatShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f { return F.svp * vec4f(coatAt(i, vec2f(sx.x, sx.y * 0.90), 0.0).p, 1.0); }
+@fragment fn coatFS(o: FO) -> @location(0) vec4f {
+  let f = feathers[o.id]; let q = poses[o.id]; var k = kindRow(u32(f.a.w)); if (q.b.w > 0.5 && f.a.w > 9.5 && f.a.w < 11.5) { k.a = vec4f(mix(k.a.xyz, k.b.xyz, 0.85), k.a.w); } k.d.y = k.d.y * (1.0 - max(-f.e.w, 0.0)); let L = o.size.x; let xw = o.sx.y * o.size.y; let g1 = vec2f(dpdx(o.sx.x), dpdy(o.sx.x)) * L; let g2 = vec2f(dpdx(xw), dpdy(xw)); let px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6);
+  let hand = sign(f.c.w); let side = select(-1.0, 1.0, xw > 0.0) * hand; let ax = abs(xw); var v = plume(k, o.sx.x, ax, side, L, f.e.x, f.e.y, f.d.w, 0.0, px); if (v.cover < 0.04) { discard; }
+  v.shaft = v.shaft * (1.0 - min(k.e.w * 1.6, 1.0)); var alb = plumeColour(k, v, o.sx.x, ax, side, L, f.d.w, px); if (f.a.w < 9.5) { alb = mix(alb, vec3f(dot(alb, vec3f(0.35, 0.5, 0.15))), 0.16); } let l = dot(alb, vec3f(0.33)); alb = mix(alb, vec3f(0.80, 0.775, 0.725) * (1.0 + 0.10 * v.clump), max(f.e.w, 0.0) * smoothstep(0.03, 0.12, l));
+  if (q.b.w > 0.5 && dot(normalize(o.n), F.cam.xyz - o.p) < 0.0) { alb = mix(vec3f(0.80, 0.77, 0.72), vec3f(0.42, 0.38, 0.34), (1.0 - smoothstep(0.05, 0.16, l)) * 0.75); }
+  if (F.res.w > 0.5) { alb = mix(alb, vec3f(0.75, 0.02, 0.02), f.e.z); }
+  return vec4f(tone(plumeShade(o.p, o.n, o.t, side * hand, f.e.x, v, o.sx.x, alb, shadow(o.p, normalize(o.n)), 0.0)), v.cover);
+}
+// a hedge and a pale sky, far out of focus
+@fragment fn duskFS(o: BO) -> @location(0) vec4f {
+  let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w); let a = noise2(vec2f(d.x * 3.1 + 13.0, d.z * 3.1 + d.y * 2.0 + 9.0)); let b = noise2(vec2f(d.x * 7.3 + 41.0, d.z * 7.3 + d.y * 6.0 + 19.0)); let m = a * 0.65 + b * 0.35;
+  let rise = smoothstep(-0.30, 0.34, d.y + (m - 0.5) * 0.45); var c = mix(vec3f(0.085, 0.098, 0.058), vec3f(0.225, 0.245, 0.215), rise); c = mix(c, vec3f(0.205, 0.165, 0.115), smoothstep(0.52, 0.80, noise2(vec2f(d.x * 4.4 + 3.0, d.z * 4.4 + 30.0))) * (1.0 - rise) * 0.7); c = c * (0.84 + 0.36 * b);
+  let g = h21(floor(o.pos.xy)) - 0.5; return vec4f(tone(c * (1.0 - 0.18 * dot(o.d, o.d))) + g / 255.0, 1.0); }
