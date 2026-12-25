@@ -38,7 +38,7 @@ export const KINDS: Kind[] = [
   K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
 ];
 /** Small coverts of the front edge. On the wing these take the facial disc's slot, since the shader table holds sixteen. */
-export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.46, 0.46, { peak: 0.45, tip: 0.35, fringe: 0.4, barb: 0.38, pepper: 0.45, dot: 0.4, down: 0.0, tone: 'edge', loose: 0.12 });
+export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.46, 0.46, { peak: 0.45, tip: 0.35, fringe: 0.4, barb: 0.38, pepper: 0.45, dot: 1, down: 0.0, tone: 'edge', loose: 0.12 });
 /** Head and nape: small, soft, pale gold with a fine dark fleck. Legs: short white bristly feathers down to the toes. */
 const CROWN: Kind = K('crown', 'Crown and nape', 2.4, 0.52, 0.52, { peak: 0.5, tip: 0.5, fringe: 0.42, barb: 0.42, pepper: 0.25, dot: 0.4, down: 0.05, tone: 'crown', loose: 0.42 });
 const LEG: Kind = K('leg', 'Leg', 1.7, 0.30, 0.30, { peak: 0.5, tip: 0.3, fringe: 0.4, barb: 0.40, perCm: 20, pepper: 0, down: 0.3, tone: 'white', loose: 0.7 });
