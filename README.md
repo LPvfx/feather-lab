@@ -1,6 +1,6 @@
 # Feather Lab: a barn owl
 
-One barn owl, built feather by feather in code and drawn on the GPU. It starts in its bind pose and moves into each pose the way a bird would.
+One barn owl, built feather by feather in code and drawn on the GPU. It glides in, lands on a post and folds its wings.
 
 **Live: https://feathers.thebigdayplan.com**
 
@@ -8,15 +8,15 @@ One barn owl, built feather by feather in code and drawn on the GPU. It starts i
 
 *Rendered by the site's own WebGPU code.*
 
-About 4,200 separate feathers of nineteen kinds: flight feathers, coverts, scapulars, tail, breast, crown, ruff, facial disc and legs. Two more pages show the parts on their own: [the wing](https://feathers.thebigdayplan.com/wing) and [the feather types](https://feathers.thebigdayplan.com/feathers), both WebGPU only.
+About 3,100 separate feathers: flight feathers, coverts, scapulars, tail, breast, crown, ruff and legs. Two more pages show the parts on their own: [the wing](https://feathers.thebigdayplan.com/wing), which compares ways of keeping feathers apart, and [the feather types](https://feathers.thebigdayplan.com/feathers). Both are WebGPU only.
 
 ## Controls
 
 One finger or a drag turns the view. Two fingers or the wheel zoom and move. A double tap goes back to the start. Arrow keys and + and - also work.
 
-The buttons choose a pose: bind, perch, ruffle, stretch, mantle or spread. The slider above them is the move from bind into that pose, and can be dragged by hand. The button at the top right shows the layers under the feathers and compares methods.
+The buttons choose a pose: bind, perch, ruffle, stretch, mantle or spread. The slider above them is the move from bind into that pose, and can be dragged by hand. The button at the top right shows the layers under the feathers and compares ways of turning the neck.
 
-Address options: `?debug=1` shows frame rate, feather count and renderer. `?webgl2=1` forces the fallback. `?pose=spread`, `?t=0.5`, `?view=skin`, `?method=none` and `?skin=linear` set the start.
+Address options: `?debug=1` shows frame rate, feather count and renderer. `?webgl2=1` forces the fallback. `?pose=spread`, `?t=0.5`, `?view=skin` and `?skin=linear` set the start.
 
 ## Run it
 
@@ -27,72 +27,63 @@ npm run build     # type-check and build to dist/
 npm test          # geometry and movement tests
 ```
 
-There are no runtime dependencies and no downloaded assets. The site is a static-assets Cloudflare Worker (`wrangler.jsonc`).
+There are no runtime dependencies and no downloaded assets. The site is a static-assets Cloudflare Worker (`wrangler.jsonc`). Two small files are baked from the code and kept in `public/`: run `node --experimental-strip-types scripts/bakevol.ts` after changing the body or the wing.
 
 ## How it works
 
-**A different surface for each job.** Nothing below is drawn except the last.
+`docs/design.md` has the layouts. In short:
 
-| Layer | What it is for | Where |
+**Built once, posed on the graphics card.** Every feather and solid is uploaded when the page loads. Each frame sends the camera and a rig of 96 numbers, and the vertex shader does the posing (`src/shaders/rig.wgsl`). The page's own code takes well under a millisecond a frame.
+
+**Bind pose.** The bird is built gliding, wings open and level, head level, tail half fanned [10, 11]. Every pose is reached from there.
+
+**A different space for each job.**
+
+| Space | What it is for | Where |
 |---|---|---|
-| Volumes | Trunk, thighs and skull as one smooth distance field. Thigh and belly are joined with a rounded minimum, so there is no crease to hide | `src/owl/anatomy.ts` |
-| Skin | One clean quad mesh, laid on the volumes. It moves with the bones and keeps its volume. Used for binding only | `src/owl/body.ts` |
-| Groom surface | The posed skin, smoothed. Feathers take their spacing, direction and the way they face from this, so they drape over a join | `src/owl/body.ts` |
-| Wing space | The wing laid flat, where the order of overlapping feathers is solved, then bent onto the bird | `src/owl/resolve.ts`, `src/owl/coat.ts` |
-| Face space | A dish round each eye with a ridge between, carried by the skull | `src/owl/coat.ts` |
-| Feathers | Each rooted in one of the spaces above | `src/owl/coat.ts` |
+| Volumes | Trunk, thighs and skull as one smooth distance field. Baked to a small 3D texture | `src/owl/anatomy.ts`, `scripts/bakevol.ts` |
+| Skin | One clean quad mesh laid on the volumes, for binding | `src/owl/body.ts` |
+| Groom surface | The skin, smoothed. Body feathers take their spacing, direction and facing from it [12] | `src/owl/body.ts` |
+| Wing space | The wing laid flat. Each feather rides on elbow, wrist and tip with fixed weights, at a layer height solved for 17 folds | `src/owl/wing.ts`, `src/owl/resolve.ts` |
+| Face space | A dish round each eye with a ridge between, carried by the skull | `src/owl/coat.ts`, `src/owl/props.ts` |
 
-**One rule for order.** Overlapping feathers are sorted out in a simple flat or shell space, then that whole space is bent onto the bird. A smooth bend cannot make two separate sheets pass through each other, so the order survives any pose. The body's shells are after Weber and Gornowicz [1].
+**The shoulder.** The flat wing is carried by a real shoulder: roll about the body's axis, sweep and twist. To fold away, elbow and wrist close, the shoulder rolls the wing down, and the wing then wraps round the body as a cylinder. Anything still inside the body volume is pushed out along the volume's slope, after the height-field idea in [6].
 
-**Joins.** Feathers over the shoulder and in the armpit are rooted on the trunk with their tips riding on the wing, so they follow both. Leg feathers start on the joined surface of belly and thigh.
+**Movement.** Each joint has its own keys (`src/owl/moves.ts`). A landing flares the wings, swings the legs forward, plants the feet, lets the knees give, and only then folds. One standing pose goes straight to another. Going back to bind plays the landing backwards. Feather angles follow the fold [4]. Wing feathers trail behind a moving wing on a spring.
 
-**Bind pose and movement.** The bind pose is relaxed and in the middle of every joint's range: wings out and about 25 degrees down, elbow and wrist softly bent, trunk and head level. It sits exactly on one of the 17 folds the wing is solved at. Each pose is a set of keys for each joint, timed separately (`src/owl/motion.ts`): to fold away, elbow and wrist close while the wing is still held off the body, the shoulder lays it on the flank, and a shuffle seats it. Feather angles follow the fold in a straight line [4]. The timing is set by eye, not measured from footage.
+**The vane.** Barbs are not geometry. The fragment shader works out which barb each pixel belongs to, and from that draws shading, loose fringes, down, bars, mottle and spots (`src/shaders/plume.wgsl`). Sizes come from measurements of barn owl feathers where they exist [3], and `src/owl/catalogue.ts` says which are measured and which are estimated.
 
-**The vane.** Barbs are not geometry. The fragment shader works out which barb each pixel belongs to, and from that draws shading, loose fringes, splits, down, bars and pencilling (`src/shaders/plume.wgsl`). Sizes come from measurements of barn owl feathers where they exist [3], and `src/owl/catalogue.ts` says which are measured and which are estimated.
+**Light and colour.** Soft daylight under trees: a weak sun, a pale sky and green from the ground. One sheet holds two depth pictures, from the sun and from straight above; the second gives each point the share of sky it can see. Colours were set against patches measured in a photograph [5]. On the folded wing the photograph reads 168, 140, 94 and the page 183, 141, 74.
 
-**Light.** One sheet holds two depth pictures, from the sun and from straight above. The second gives each point the share of sky it can see, which shades the armpits and under the tail. Soft plumage is lit by the groom surface, not by each feather.
+**Fallback.** Without WebGPU the page uses WebGL2. Posing and colouring are the same source, translated to GLSL when the page loads. Feather data is read from float textures.
 
-**Fallback.** Without WebGPU the page uses WebGL2. The colouring code is the same source, translated to GLSL when the page loads.
+## Keeping the neck full as the head turns
 
-## Methods compared
+Cross-section of the neck half way up, with the head turned a quarter turn, by the same sums as the shader (`npm test`):
 
-### Keeping wing feathers apart
+| Method | Cross-section kept |
+|---|---|
+| Plain blend | 44% |
+| Part turn: each point turns its share of the way. For two bones on one pivot this is what dual quaternion blending [9] reduces to | 100% |
+| Volume kept: plain blend, then put back at its distance from the axis | 100% |
 
-Pairs of feathers that cross, counted on the triangles as drawn on the owl (`scripts/drawn.ts`):
-
-| Method | Spread | At the bind fold | Folded | Stack volume, spread to folded |
-|---|---|---|---|---|
-| Nothing | 1,404 | 1,919 | 7,449 | 181 to 121 cm³ |
-| Layers: offsets of one shared surface [1] | 266 | 288 | 569 | 146 to 100 cm³ |
-| Push-out: bottom to top over a height field [6] | 0 | 0 | 3 | 292 to 421 cm³ |
-| Contact: position based dynamics [7] | 159 | 283 | 2,554 | 166 to 104 cm³ |
-| Combined: layers first, then contact | 3 | 1 | 8 | 160 to 121 cm³ |
-
-About 7,700 pairs overlap when spread and 33,400 when folded. Push-out crosses least but swells the folded wing to about 3.5 times the volume of the combined method, which is the default. Its worst fold of the 17 has 8 crossings. Poses between folds are blended, and crossings there are not counted.
-
-### Keeping the neck full as the head turns
-
-| Method | Neck volume, head at 90° | at 135° |
-|---|---|---|
-| Plain blend | 75% | 58% |
-| Dual quaternion [9] | 100% | 100% |
-| Volume kept: plain blend, then each slice widened to its resting volume | 100% | 100% |
+The wing page keeps the earlier comparison of five ways to stop wing feathers crossing, with counts.
 
 ## Tests
 
-- `npm test`: crossings as drawn, the figures quoted on the page, neck volume, feather count and stretch, that every move starts from the bind pose and no joint jumps, and that the skin has no folds
-- `scripts/check.py [URL]`: taps, touch, pinch, rotation, the timeline, a full move through bind, fallback, error message and flicker. It fails if the page silently uses the wrong renderer
+- `npm test`: the wing fit, that everything is finite, that the baked files match the code, the neck, that every move starts from the bind pose with no jump and lands before it folds, and that the skin has no folds
+- `scripts/check.py [URL]`: taps, touch, pinch, rotation, the timeline, moves between poses, fallback, a lost graphics context, reduced motion, the debug read-out, the error message and flicker. It fails if the page silently uses the wrong renderer
 - `scripts/slider.py [URL]`: the wing page's slider under a real finger
 - `scripts/soak.py [URL] [minutes]`: long use on the WebGL2 path
 
 ## Limits
 
-- Built on a machine with no GPU. **The frame rate of this version on a phone has not been measured.**
-- Crossings are counted within each wing. Wing against body, body feathers against each other, and the face are not counted.
-- Bone lengths, body proportions, feather angles and the timing of every move are estimates.
-- The middle of the face is drawn as felt on the mesh, with separate feathers only round the rim and the bill.
-- Next to photographs, the upper wing is still plainer and its small coverts too regular.
-- The underside of the wing has no coverts of its own.
+- Built on a machine with no GPU. **The frame rate on a phone has not been measured.** Posing no longer costs page time, but every feather pixel is still worked out in the fragment shader, which is the likely cost on a phone.
+- Wing against body is handled by the wrap and the push-out and is not counted. Crossings are counted only on the wing page.
+- Bone lengths, body proportions, feather angles and the timing of every move are estimates. No move was timed against footage.
+- The face is felt drawn on a mesh, not separate feathers, and is flatter than a real one.
+- Next to the photograph, coverts are larger and fewer, their edges harder, and the mottle coarser.
+- The legs are shorter than a real barn owl's. The underside of the wing has no coverts of its own.
 - Feathers do not react to wind or touch, and there is no motion blur.
 
 ## Sources
@@ -106,6 +97,9 @@ About 7,700 pairs overlap when spread and 33,400 when folded. Push-out crosses l
 7. Müller M. et al. (2007). Position based dynamics. *Journal of Visual Communication and Image Representation* 18(2). The general method behind the contact solver.
 8. Photographs: [a barn owl primary, 158 mm](https://commons.wikimedia.org/wiki/File:Comparison_primary_secondary.jpg) and [a barn owl in flight](https://commons.wikimedia.org/wiki/File:Happy_the_Barn_Owl_on_flight_trials_(5658045444).jpg), Wikimedia Commons. Bars, white, grey tip and pale underside. Reference only.
 9. Kavan L. et al. (2008). Geometric skinning with approximate dual quaternion blending. *ACM Transactions on Graphics* 27(4). For two bones sharing a pivot it reduces to one blended rotation, which is what is used here.
+10. Howard H.V. (2011). [Group based rigging of realistically feathered wings](https://core.ac.uk/download/4315201.pdf). Texas A&M University thesis. The bird is modelled flying, with the wing open by default. This is why the bind pose is a glide.
+11. [Watch the Birdy](https://www.creativebloq.com/animation/watch-birdy-8079486), Creative Bloq. A bird rigging tutorial: build the wing in a neutral position, neither raised nor lowered.
+12. Pixar (2026). [SIGGRAPH Talk on the birds of Hoppers](https://research.pixar.com/docs/2026.SiggraphTalks.PCB.pdf). A skin surface and a silhouette surface bound the feather volume. The groom surface here plays the part of the second.
 
 ## Licence
 

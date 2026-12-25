@@ -37,3 +37,4 @@ Modes: 0 trunk, 1 head, 2 leg, 3 tail, 4 wing.
 
 - Howard H.V. (2011). Group based rigging of realistically feathered wings. Texas A&M thesis. Bird modelled in a flying position, wing open by default, each feather turned 5 degrees about its shaft so neighbours overlap.
 - Pixar (2026). SIGGRAPH Talk on the birds of Hoppers. A skin surface and a silhouette surface bound the feather volume; the rig moves the silhouette and feathers follow both.
+- Creative Bloq, Watch the Birdy. Build the wing in a neutral position, neither raised nor lowered.
