@@ -1,12 +1,11 @@
 import '../style.css';
 import { createWebGPU } from '../gpu/webgpu';
-import { F, FRAME_WORDS, type Engine } from '../gpu/frame';
-import { FEATHER_FLOATS } from '../bird/plumage';
-import { NU, NV } from '../bird/shape';
+import { FEATHER_FLOATS, F, FRAME_WORDS, type Engine } from '../gpu/frame';
 import { Camera, ortho } from '../app/camera';
 import { clamp, norm, type V3 } from '../app/math';
 import { CM, KINDS, packKinds } from './catalogue';
 
+const NU = 64, NV = 49; // the size the shader expects of the flat card
 /** A specimen sheet: one of each feather, at true relative size, lying on a flat card. */
 const q = new URLSearchParams(location.search), $ = (s: string) => document.querySelector<HTMLElement>(s)!;
 const ROWS = innerWidth < innerHeight ? [['p10', 'p5', 'p1', 's4'], ['s8', 'rc', 'ro', 'alula'], ['gpc', 'gsc', 'scap', 'back'], ['breast', 'ruff', 'disc', 'down']] : [['p10', 'p5', 'p1', 's4', 's8', 'rc', 'ro', 'alula'], ['gpc', 'gsc', 'scap', 'back', 'breast', 'ruff', 'disc', 'down']];

@@ -23,7 +23,7 @@ export const discR = (a: number) => { const t = Math.abs(Math.atan2(Math.sin(a),
 const DISC = curve([[0, 4.0], [10, 4.35], [28, 4.95], [55, 5.0], [85, 4.85], [120, 4.65], [150, 4.45], [180, 4.35]]);
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Share of the head bone: nothing on the chest, all of it from the back of the skull forward. */
-export const headShare = (u: number) => smooth(0.47, 0.76, u);
+export const headShare = (u: number) => smooth(0.40, 0.80, u);
 export interface Pose { yaw: number; pitch: number; roll: number; breath: number; lean: number; skin: Skinning }
 export type M3 = [V3, V3, V3]; // columns
 export const turn = (yaw: number, pitch: number, roll: number): M3 => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
@@ -36,7 +36,7 @@ function part(m: M3, w: number): M3 {
   const w1 = 1 - w + w * qw, s1 = w * qs, t = 2 * Math.atan2(s1, w1), c = Math.cos(t), s = Math.sin(t), v = 1 - c, [x, y, z] = k;
   return [[c + x * x * v, y * x * v + z * s, z * x * v - y * s], [x * y * v - z * s, c + y * y * v, z * y * v + x * s], [x * z * v + y * s, y * z * v - x * s, c + z * z * v]];
 }
-const W = NV + 1;
+const W = NV + 1, LO = Math.floor(0.38 * NU), HI = Math.ceil(0.82 * NU); // the stretch of rings the head can move apart
 export class Body {
   bind = new Float32Array((NU + 1) * W * 3); p = new Float32Array((NU + 1) * W * 3); n = new Float32Array((NU + 1) * W * 3); head: M3 = turn(0, 0, 0); perU = new Float32Array((NU + 1) * W); perV = new Float32Array((NU + 1) * W);
   rest: number[]; neck = 1; pinch = 1; private area0: number[];
@@ -47,7 +47,7 @@ export class Body {
     for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const d = (a: number, b: number, c: number, e: number) => { const k = (a * W + b) * 3, l = (c * W + e) * 3, P = this.bind; return Math.hypot(P[k] - P[l], P[k + 1] - P[l + 1], P[k + 2] - P[l + 2]); }, i0 = Math.max(0, i - 1), i1 = Math.min(NU, i + 1); this.perU[i * W + j] = d(i0, j, i1, j) / ((i1 - i0) / NU); this.perV[i * W + j] = d(i, (j + NV - 1) % NV, i, (j + 1) % NV) / (2 / NV); }
   }
   /** Volume of each slab between neighbouring rings, by the divergence theorem about the slab's own middle. */
-  private slices(P: Float32Array) { const out: number[] = []; for (let i = 0; i < NU; i++) { const m = [0, 0, 0], g = (a: number, j: number): V3 => { const k = (a * W + j % NV) * 3; return [P[k] - m[0], P[k + 1] - m[1], P[k + 2] - m[2]]; }, mid = (a: number): V3 => { const c: V3 = [0, 0, 0]; for (let j = 0; j < NV; j++) { const q = g(a, j); c[0] += q[0] / NV; c[1] += q[1] / NV; c[2] += q[2] / NV; } return c; }, tet = (a: V3, b: V3, c: V3) => { const x = cross(b, c); return (a[0] * x[0] + a[1] * x[1] + a[2] * x[2]) / 6; };
+  private slices(P: Float32Array) { const out: number[] = []; for (let i = 0; i < NU; i++) { if (this.rest && (i < LO || i > HI)) { out.push(this.rest[i]); continue; } const m = [0, 0, 0], g = (a: number, j: number): V3 => { const k = (a * W + j % NV) * 3; return [P[k] - m[0], P[k + 1] - m[1], P[k + 2] - m[2]]; }, mid = (a: number): V3 => { const c: V3 = [0, 0, 0]; for (let j = 0; j < NV; j++) { const q = g(a, j); c[0] += q[0] / NV; c[1] += q[1] / NV; c[2] += q[2] / NV; } return c; }, tet = (a: V3, b: V3, c: V3) => { const x = cross(b, c); return (a[0] * x[0] + a[1] * x[1] + a[2] * x[2]) / 6; };
     const c0 = mid(i), c1 = mid(i + 1); m[0] = c0[0]; m[1] = c0[1]; m[2] = c0[2]; const top: V3 = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]]; let v = 0; for (let j = 0; j < NV; j++) { const a = g(i, j), b = g(i, j + 1), c = g(i + 1, j), d = g(i + 1, j + 1); v += tet(a, b, d) + tet(a, d, c) + tet(top, c, d); } out.push(Math.abs(v)); } return out; }
   private areas(P: Float32Array) { return Array.from({ length: NU + 1 }, (_, i) => { let r = 0; const c = this.centre(P, i); for (let j = 0; j < NV; j++) { const k = (i * W + j) * 3; r += Math.hypot(P[k] - c[0], P[k + 1] - c[1], P[k + 2] - c[2]) / NV; } return r; }); }
   private centre(P: Float32Array, i: number): V3 { const c: V3 = [0, 0, 0]; for (let j = 0; j < NV; j++) { const k = (i * W + j) * 3; c[0] += P[k] / NV; c[1] += P[k + 1] / NV; c[2] += P[k + 2] / NV; } return c; }

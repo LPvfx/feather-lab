@@ -31,7 +31,7 @@ export function natural(fold: number): Stack {
 }
 /** Samples of every feather on a plan grid: cell, feather, station and blend, side, offset across. Built once per pose. */
 interface Samples { cell: Int32Array; f: Int16Array; k: Uint8Array; t: Float32Array; x: Float32Array; count: number; start: Int32Array; cells: number }
-function sampleAll(S: Stack): Samples {
+export function sampleAll(S: Stack): Samples {
   const cell: number[] = [], f: number[] = [], kk: number[] = [], tt: number[] = [], xx: number[] = [], W = 260, seen = new Set<number>();
   for (let i = 0; i < S.n; i++) {
     const q = S.q[i], a = q.angle * D, dx = -Math.sin(a), dy = -Math.cos(a), bx = Math.cos(a), by = -Math.sin(a), m = Math.ceil(q.len / (CELL * 0.7)); seen.clear();
@@ -48,9 +48,9 @@ function lift(S: Stack, m: Samples, i: number, dz: number) { // move the feather
 }
 export interface Report { pairs: number; crossing: number; depth: number; thick: number; bend: number; ms: number; hit: Uint8Array }
 /** A pair crosses if one feather is clearly above the other in one place and clearly below it in another. */
-export function report(S: Stack, m = sampleAll(S), ms = 0): Report {
+export function report(S: Stack, m = sampleAll(S), ms = 0, drawn?: Float32Array): Report {
   const above = new Map<number, number>(), below = new Map<number, number>(); let thick = 0, deep = 0;
-  for (let c = 0; c < m.cells; c++) { const a = m.start[c], b = m.start[c + 1]; let lo = 1e9, hi = -1e9; const z: number[] = []; for (let i = a; i < b; i++) { const v = zAt(S, m, i); z.push(v); lo = Math.min(lo, v); hi = Math.max(hi, v); } thick += (hi - lo) * CELL * CELL;
+  for (let c = 0; c < m.cells; c++) { const a = m.start[c], b = m.start[c + 1]; let lo = 1e9, hi = -1e9; const z: number[] = []; for (let i = a; i < b; i++) { const v = drawn ? drawn[i] : zAt(S, m, i); z.push(v); lo = Math.min(lo, v); hi = Math.max(hi, v); } thick += (hi - lo) * CELL * CELL;
     for (let i = a; i < b; i++) for (let j = i + 1; j < b; j++) { const id = m.f[i] * 1024 + m.f[j], d = z[j - a] - z[i - a]; if (d > (above.get(id) ?? 0)) above.set(id, d); else if (!above.has(id)) above.set(id, 0); if (-d > (below.get(id) ?? 0)) below.set(id, -d); } }
   const hit = new Uint8Array(S.n); let crossing = 0; for (const [id, u] of above) { const d = Math.min(u, below.get(id) ?? 0); if (d > 0.01) { crossing++; hit[id >> 10] = 1; hit[id & 1023] = 1; deep = Math.max(deep, d); } }
   let bend = 0; for (let i = 0; i < S.n * K; i++) bend += Math.abs(S.h[i] - S.h0[i]); return { pairs: above.size, crossing, depth: deep, thick, bend: bend / (S.n * K), ms, hit };

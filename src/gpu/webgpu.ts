@@ -2,8 +2,7 @@ import common from '../shaders/common.wgsl?raw';
 import simSrc from '../shaders/sim.wgsl?raw';
 import plumeSrc from '../shaders/plume.wgsl?raw';
 import renderSrc from '../shaders/render.wgsl?raw';
-import { FRAME_WORDS, F, POSE_FLOATS, SOLID_FLOATS, skinIndex, strip, type Engine } from './frame';
-import { FEATHER_FLOATS } from '../bird/plumage';
+import { FEATHER_FLOATS, FRAME_WORDS, F, POSE_FLOATS, SOLID_FLOATS, skinIndex, strip, type Engine } from './frame';
 
 export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; seg: number; shadow: number; sheet?: boolean; quills?: boolean; coat?: boolean }): Promise<Engine> {
   if (!navigator.gpu) throw new Error('not available');
@@ -18,17 +17,18 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
   const MAX = o.max, STEPS = 8, STRIDE = 512;
   const ubo = mk(STRIDE * (STEPS + 1), U.UNIFORM | U.COPY_DST), regions = mk(100 * 16, U.UNIFORM | U.COPY_DST);
   const feathers = mk(MAX * FEATHER_FLOATS * 4, U.STORAGE | U.COPY_DST), goals = mk(MAX * 16, U.STORAGE | U.COPY_DST), near = mk(MAX * 16, U.STORAGE | U.COPY_DST);
+  const spine = mk(o.coat ? 800 * 80 + 64 : 64, U.STORAGE | U.COPY_DST);
   const poses = [0, 1].map(() => mk(MAX * POSE_FLOATS * 4, U.STORAGE | U.COPY_DST | U.COPY_SRC));
   const skinT = device.createTexture({ size: [64, 588], format: 'rgba32float', usage: T.TEXTURE_BINDING | T.COPY_DST });
-  const st = strip(o.seg), stV = load(st.v, U.VERTEX), stI = load(st.i, U.INDEX), si = skinIndex(), siB = load(si, U.INDEX);
-  let solid = mk(64, U.VERTEX | U.COPY_DST), solidN = 0, count = 0, cur = 0;
+  const st = strip(o.seg), stV = load(st.v, U.VERTEX), stI = load(st.i, U.INDEX), wide = strip(14, 9), wdV = load(wide.v, U.VERTEX), wdI = load(wide.i, U.INDEX), si = skinIndex(), siB = load(si, U.INDEX);
+  let wings = 0; let solid = mk(64, U.VERTEX | U.COPY_DST), solidN = 0, count = 0, cur = 0;
   const VF = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, CS = GPUShaderStage.COMPUTE;
   const simBGL = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: CS, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: FRAME_WORDS * 4 } }, { binding: 1, visibility: CS, texture: { sampleType: 'unfilterable-float' } },
     ...[2, 3, 4, 5].map((binding) => ({ binding, visibility: CS, buffer: { type: 'read-only-storage' as const } })), { binding: 6, visibility: CS, buffer: { type: 'storage' } }] });
   const drawBGL = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: VF, buffer: { type: 'uniform' } }, { binding: 1, visibility: VF, texture: { sampleType: 'unfilterable-float' } },
-    ...[2, 3].map((binding) => ({ binding, visibility: VF, buffer: { type: 'read-only-storage' as const } })), { binding: 4, visibility: VF, buffer: { type: 'uniform' } }] });
+    ...[2, 3].map((binding) => ({ binding, visibility: VF, buffer: { type: 'read-only-storage' as const } })), { binding: 4, visibility: VF, buffer: { type: 'uniform' } }, { binding: 5, visibility: VF, buffer: { type: 'read-only-storage' } }] });
   const shBGL = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } }] });
   const shadowT = device.createTexture({ size: [o.shadow, o.shadow], format: 'depth32float', usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING }), shadowV = shadowT.createView();
   const sm = device.createShaderModule({ code: common + simSrc }), rm = device.createShaderModule({ code: common + plumeSrc + renderSrc });
@@ -50,7 +50,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
   const B = (buffer: GPUBuffer, size?: number) => ({ buffer, size });
   const bg = (layout: GPUBindGroupLayout, r: GPUBindingResource[]) => device.createBindGroup({ layout, entries: r.map((resource, binding) => ({ binding, resource })) });
   const skV = skinT.createView(), simBG = [0, 1].map((k) => bg(simBGL, [B(ubo, FRAME_WORDS * 4), skV, B(feathers), B(goals), B(near), B(poses[k]), B(poses[1 - k])]));
-  const drawBG = [0, 1].map((k) => bg(drawBGL, [B(ubo, FRAME_WORDS * 4), skV, B(feathers), B(poses[k]), B(regions)]));
+  const drawBG = [0, 1].map((k) => bg(drawBGL, [B(ubo, FRAME_WORDS * 4), skV, B(feathers), B(poses[k]), B(regions), B(spine)]));
   const shBG = bg(shBGL, [shadowV, device.createSampler({ compare: 'less', magFilter: 'linear', minFilter: 'linear' })]);
   let msaa: GPUTexture | null = null, depth: GPUTexture | null = null, shot: GPUTexture | null = null, dead = false;
   const qs = timing ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null, qb = qs ? mk(16, U.QUERY_RESOLVE | U.COPY_SRC) : null, ring = qs ? [0, 1, 2].map(() => ({ b: mk(16, U.MAP_READ | U.COPY_DST), busy: false })) : [];
@@ -63,6 +63,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
       for (const q of poses) device.queue.writeBuffer(q, 0, p);
     },
     setQuills(f, p, n) { count = Math.min(n, MAX); device.queue.writeBuffer(feathers, 0, f as BufferSource, 0, count * FEATHER_FLOATS); for (const q of poses) device.queue.writeBuffer(q, 0, p as BufferSource, 0, count * POSE_FLOATS); },
+    setSpine(d, n) { wings = n; device.queue.writeBuffer(spine, 0, d as BufferSource); },
     setGoals(g, a, b) { if (b > a) device.queue.writeBuffer(goals, a * 16, g as BufferSource, a * 4, (b - a) * 4); },
     setSkin(t) { device.queue.writeTexture({ texture: skinT }, t as BufferSource, { bytesPerRow: 1024 }, [64, 588]); },
     setRegions(r) { device.queue.writeBuffer(regions, 0, r as BufferSource); },
@@ -76,12 +77,12 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
       if (draw) {
         const s = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: shadowV, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } }); s.setBindGroup(0, drawBG[cur]);
         if (!o.sheet) { s.setPipeline(sSkin); s.setIndexBuffer(siB, 'uint16'); s.drawIndexed(si.length); } if (solidN) { s.setPipeline(sSolid); s.setVertexBuffer(0, solid); s.draw(solidN); }
-        s.setPipeline(sFeather); s.setVertexBuffer(0, stV); s.setIndexBuffer(stI, 'uint16'); s.drawIndexed(st.i.length, count); s.end();
+        s.setPipeline(sFeather); if (wings) { s.setVertexBuffer(0, wdV); s.setIndexBuffer(wdI, 'uint16'); s.drawIndexed(wide.i.length, wings); } s.setVertexBuffer(0, stV); s.setIndexBuffer(stI, 'uint16'); s.drawIndexed(st.i.length, count - wings, 0, 0, wings); s.end();
         const m = e.beginRenderPass({ colorAttachments: [{ view: msaa!.createView(), resolveTarget: (shot ?? ctx.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'discard' }], depthStencilAttachment: { view: depth!.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 }, ...(qs && n ? { timestampWrites: { querySet: qs, endOfPassWriteIndex: 1 } } : {}) });
         m.setBindGroup(0, drawBG[cur]); m.setBindGroup(1, shBG);
         // nearest and solid first, the background last, so hidden pixels are rejected before they are shaded
         if (!o.sheet) { m.setPipeline(pSkin); m.setIndexBuffer(siB, 'uint16'); m.drawIndexed(si.length); } if (solidN) { m.setPipeline(pSolid); m.setVertexBuffer(0, solid); m.draw(solidN); }
-        m.setPipeline(pFeather); m.setVertexBuffer(0, stV); m.setIndexBuffer(stI, 'uint16'); m.drawIndexed(st.i.length, count); m.setPipeline(pBack); m.draw(3);
+        m.setPipeline(pFeather); if (wings) { m.setVertexBuffer(0, wdV); m.setIndexBuffer(wdI, 'uint16'); m.drawIndexed(wide.i.length, wings); } m.setVertexBuffer(0, stV); m.setIndexBuffer(stI, 'uint16'); m.drawIndexed(st.i.length, count - wings, 0, 0, wings); m.setPipeline(pBack); m.draw(3);
         if (!o.sheet) { m.setPipeline(pLeaf); m.draw(4, 4); } m.end();
       }
       const q = draw && n ? ring.find((x) => !x.busy) : undefined; if (q) { e.resolveQuerySet(qs!, 0, 2, qb!, 0); e.copyBufferToBuffer(qb!, 0, q.b, 0, 16); }

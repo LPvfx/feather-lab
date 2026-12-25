@@ -1,7 +1,6 @@
 import '../style.css';
 import { createWebGPU } from '../gpu/webgpu';
-import { F, FRAME_WORDS } from '../gpu/frame';
-import { FEATHER_FLOATS } from '../bird/plumage';
+import { FEATHER_FLOATS, F, FRAME_WORDS } from '../gpu/frame';
 import { ortho, project } from '../app/camera';
 import { add, clamp, cross, mix, mul, norm, type V3 } from '../app/math';
 import { CM, WING_KINDS as KINDS, packKinds } from './catalogue';

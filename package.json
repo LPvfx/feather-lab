@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Groom a bird's feathers with your finger. Procedural plumage simulated on the GPU.",
+  "description": "A barn owl built feather by feather, on the GPU.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
-    "test": "node --experimental-strip-types scripts/layering.ts"
+    "test": "node --experimental-strip-types scripts/test.ts"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",

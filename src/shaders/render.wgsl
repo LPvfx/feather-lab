@@ -3,6 +3,7 @@
 @group(0) @binding(2) var<storage, read> feathers: array<Feather>;
 @group(0) @binding(3) var<storage, read> poses: array<Pose>;
 @group(0) @binding(4) var<uniform> regions: array<vec4f, 100>;
+@group(0) @binding(5) var<storage, read> spine: array<vec4f>;  // the bend that wraps a flat wing onto the owl (4), then five per wing feather: root and angle, heights, rolls
 @group(1) @binding(0) var shadowT: texture_depth_2d;
 @group(1) @binding(1) var shadowS: sampler_comparison;
 fn skinAt(x: i32, y: i32) -> vec4f { return textureLoad(skinT, vec2i(x, y), 0); }
@@ -94,9 +95,10 @@ fn plumeAt(i: u32, at: vec2f, pad: f32) -> FO { let f = feathers[i]; let sx = ve
 fn eight(a: vec4f, b: vec4f, s: f32) -> vec2f { let g = clamp(s, 0.0, 1.0) * 7.0; let i = i32(min(floor(g), 6.0)); let t = g - f32(i); var v = array<f32, 8>(a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w);
   let p1 = v[i]; let p2 = v[i + 1]; let m1 = select((p2 - v[max(i - 1, 0)]) * 0.5, p2 - p1, i == 0); let m2 = select((v[min(i + 2, 7)] - p1) * 0.5, p2 - p1, i == 6); let t2 = t * t; let t3 = t2 * t;
   return vec2f((2.0 * t3 - 3.0 * t2 + 1.0) * p1 + (t3 - 2.0 * t2 + t) * m1 + (3.0 * t2 - 2.0 * t3) * p2 + (t3 - t2) * m2, ((6.0 * t2 - 6.0 * t) * (p1 - p2) + (3.0 * t2 - 4.0 * t + 1.0) * m1 + (3.0 * t2 - 2.0 * t) * m2) * 7.0); }
+fn piece(a: vec4f, b: vec4f, s: f32) -> f32 { let g = clamp(s, 0.0, 1.0) * 7.0; let i = i32(min(floor(g), 6.0)); var v = array<f32, 8>(a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w); return mix(v[i], v[i + 1], g - f32(i)); } // straight between stations, so what is drawn is what was solved
 fn quillAt(i: u32, at: vec2f, pad: f32) -> FO {
   let f = feathers[i]; let q = poses[i]; let k = kindRow(u32(f.a.w)); let s = at.x - sin(at.x * 6.28318) * 0.115; let L = f.b.x; let side = select(-1.0, 1.0, at.y > 0.0); let x = at.y * (vaneWidth(k, s, side, L) + pad * L);
-  let a = f.a.z + f.e.x * s; let am = f.a.z + f.e.x * s * 0.5; let T0 = vec3f(-sin(a), -cos(a), 0.0); let B0 = vec3f(cos(a), -sin(a), 0.0); let h = eight(f.c, f.d, s); let r = eight(q.a, q.b, s); var o: FO;
+  let a = f.a.z + f.e.x * s; let am = f.a.z + f.e.x * s * 0.5; let T0 = vec3f(-sin(a), -cos(a), 0.0); let B0 = vec3f(cos(a), -sin(a), 0.0); let hs = eight(f.c, f.d, s); let rs = eight(q.a, q.b, s); let h = vec2f(piece(f.c, f.d, s), hs.y); let r = vec2f(piece(q.a, q.b, s), rs.y); var o: FO;
   o.p = vec3f(f.a.x - sin(am) * s * L, f.a.y - cos(am) * s * L, h.x + r.x * x) + B0 * x; o.t = normalize(T0 * L + vec3f(0.0, 0.0, h.y + r.y * x)); let b = normalize(B0 + vec3f(0.0, 0.0, r.x)); o.n = normalize(cross(b, o.t)) ; o.n = o.n * sign(o.n.z + 1e-4);
   o.sx = vec2f(s, x / f.b.y); o.size = vec2f(L, f.b.y); o.st = vec2f(f.e.z, 0.0); o.id = i; return o; }
 @vertex fn quillVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = quillAt(i, sx, 0.012); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
@@ -113,8 +115,19 @@ fn quillAt(i: u32, at: vec2f, pad: f32) -> FO {
 // ---- feathers on the whole owl: a cubic through four points, three normals (src/owl/coat.ts)
 //   feather a..d: point, then kind, length, half width (negative on the bird's right), seed   e: barb angle, down, highlight, whiteness
 //   pose a: normal at the root, cup   b: normal at the tip, pale below   g: normal a third along
+const CMU: f32 = 0.0227272727;
+/** Wraps the flat wing onto the bird. The same sums as wingSpace in src/owl/coat.ts. */
+fn bend(q: vec3f) -> vec3f {
+  let O = spine[0]; let T = spine[1]; let E = spine[2]; let N = spine[3]; let f = O.w; let t = -q.y; let roll = f * smoothstep(8.0, 26.0, t); let p = q.x * T.w + E.w + 0.8 * roll; let c = cos(p); let s = sin(p);
+  let sink = f * (3.7 * smoothstep(7.0, 25.0, t) + 1.4 * (1.0 - smoothstep(-1.5, 4.0, t)) + 1.5 * (1.0 - smoothstep(-2.2, 1.0, q.x)) * (1.0 - smoothstep(7.0, 15.0, t)));
+  return O.xyz + T.xyz * t + E.xyz * ((s / T.w + q.z * s) * mix(1.0, 0.80, f) - 3.4 * roll) + N.xyz * ((c - 1.0) / T.w - sink + q.z * c - 0.0016 * (1.0 - f) * t * t); }
 fn coatAt(i: u32, at: vec2f, pad: f32) -> FO {
-  let f = feathers[i]; let q = poses[i]; var k = kindRow(u32(f.a.w)); k.e.x = k.e.x * q.g.w; k.e.y = k.e.y * q.g.w; let s = at.x - sin(at.x * 6.28318) * 0.115; let L = f.b.w; let hand = sign(f.c.w); let side = select(-1.0, 1.0, at.y > 0.0) * hand; let x = at.y * (vaneWidth(k, s, side, L) + pad * L);
+  let f = feathers[i]; let q = poses[i]; var k = kindRow(u32(f.a.w)); k.e.x = k.e.x * q.g.w; k.e.y = k.e.y * q.g.w; let on = q.b.w > 1.5; let s = select(at.x - sin(at.x * 6.28318) * 0.115, at.x, on); let L = f.b.w; let hand = sign(f.c.w); let side = select(-1.0, 1.0, at.y > 0.0) * hand; var wd = vaneWidth(k, s, side, L); if (on) { wd = max(wd, max(vaneWidth(k, max(s - 0.036, 0.0), side, L), vaneWidth(k, min(s + 0.036, 1.0), side, L))); } let x = at.y * (wd + pad * L); // wing corners sit on the solved stations
+  if (q.b.w > 1.5) { // wing: laid out flat exactly as solved, then every corner goes through the same bend, so the order survives
+    let z = 4u + i * 5u; let r0 = spine[z]; let ha = spine[z + 1u]; let hb = spine[z + 2u]; let ra = spine[z + 3u]; let rb = spine[z + 4u]; let l = L / CMU; let xc = x * hand / CMU; let T0 = vec3f(-sin(r0.z), -cos(r0.z), 0.0); let B0 = vec3f(cos(r0.z), -sin(r0.z), 0.0); let roll = piece(ra, rb, s);
+    let c0 = vec3f(r0.xy, 0.0) + T0 * (s * l) + B0 * xc + vec3f(0.0, 0.0, piece(ha, hb, s) + roll * xc); let slope = (eight(ha, hb, s).y + eight(ra, rb, s).y * xc) / l; var v: FO;
+    let p = bend(c0); let tt = normalize(bend(c0 + (T0 + vec3f(0.0, 0.0, slope)) * 0.15) - p); let bb = bend(c0 + (B0 + vec3f(0.0, 0.0, roll)) * 0.15) - p; let mir = vec3f(hand, 1.0, 1.0);
+    v.p = p * mir * CMU; v.t = tt * mir; v.n = normalize(cross(tt, bb)) * mir; v.sx = vec2f(s, x / abs(f.c.w)); v.size = vec2f(L, abs(f.c.w)); v.st = vec2f(0.0); v.id = i; return v; }
   let w = vec4f((1.0 - 3.0 * s) * (1.0 - 1.5 * s) * (1.0 - s), 9.0 * s * (1.0 - 1.5 * s) * (1.0 - s), -4.5 * s * (1.0 - 3.0 * s) * (1.0 - s), s * (1.0 - 3.0 * s) * (1.0 - 1.5 * s));
   let d = vec4f(-5.5 + 18.0 * s - 13.5 * s * s, 9.0 - 45.0 * s + 40.5 * s * s, -4.5 + 36.0 * s - 40.5 * s * s, 1.0 - 9.0 * s + 13.5 * s * s);
   let c = f.a.xyz * w.x + f.b.xyz * w.y + f.c.xyz * w.z + f.d.xyz * w.w; let t = normalize(f.a.xyz * d.x + f.b.xyz * d.y + f.c.xyz * d.z + f.d.xyz * d.w);
@@ -123,9 +136,9 @@ fn coatAt(i: u32, at: vec2f, pad: f32) -> FO {
 @vertex fn coatVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = coatAt(i, sx, 0.012); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
 @vertex fn coatShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f { return F.svp * vec4f(coatAt(i, vec2f(sx.x, sx.y * 0.90), 0.0).p, 1.0); }
 @fragment fn coatFS(o: FO) -> @location(0) vec4f {
-  let f = feathers[o.id]; let q = poses[o.id]; var k = kindRow(u32(f.a.w)); if (q.b.w > 0.5 && f.a.w > 9.5 && f.a.w < 11.5) { k.a = vec4f(mix(k.a.xyz, k.b.xyz, 0.85), k.a.w); } k.d.y = k.d.y * (1.0 - max(-f.e.w, 0.0)); let L = o.size.x; let xw = o.sx.y * o.size.y; let g1 = vec2f(dpdx(o.sx.x), dpdy(o.sx.x)) * L; let g2 = vec2f(dpdx(xw), dpdy(xw)); let px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6);
+  let f = feathers[o.id]; let q = poses[o.id]; var k = kindRow(u32(f.a.w)); if (q.b.w > 0.5 && f.a.w > 9.5 && f.a.w < 11.5) { k.a = vec4f(mix(k.a.xyz, k.b.xyz, 0.85), k.a.w); k.b.w = 0.02 + 1.35 * max(-f.e.w, 0.0); } k.d.y = k.d.y * (1.0 - max(-f.e.w, 0.0)); let L = o.size.x; let xw = o.sx.y * o.size.y; let g1 = vec2f(dpdx(o.sx.x), dpdy(o.sx.x)) * L; let g2 = vec2f(dpdx(xw), dpdy(xw)); let px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6);
   let hand = sign(f.c.w); let side = select(-1.0, 1.0, xw > 0.0) * hand; let ax = abs(xw); var v = plume(k, o.sx.x, ax, side, L, f.e.x, f.e.y, f.d.w, 0.0, px); if (v.cover < 0.04) { discard; }
-  v.shaft = v.shaft * (1.0 - min(k.e.w * 1.6, 1.0)); var alb = plumeColour(k, v, o.sx.x, ax, side, L, f.d.w, px); if (f.a.w < 9.5) { alb = mix(alb, vec3f(dot(alb, vec3f(0.35, 0.5, 0.15))), 0.16); } let l = dot(alb, vec3f(0.33)); alb = mix(alb, vec3f(0.80, 0.775, 0.725) * (1.0 + 0.10 * v.clump), max(f.e.w, 0.0) * smoothstep(0.03, 0.12, l));
+  v.shaft = v.shaft * (1.0 - min(k.e.w * 1.6, 1.0)) * select(1.0, 0.7 * smoothstep(0.35, 0.65, o.sx.x), f.a.w > 9.5); var alb = plumeColour(k, v, o.sx.x, ax, side, L, f.d.w, px); if (f.a.w < 9.5) { alb = mix(alb, vec3f(dot(alb, vec3f(0.35, 0.5, 0.15))), 0.16); } let l = dot(alb, vec3f(0.33)); alb = mix(alb, vec3f(0.80, 0.775, 0.725) * (1.0 + 0.10 * v.clump), max(f.e.w, 0.0) * smoothstep(0.03, 0.12, l));
   if (q.b.w > 0.5 && dot(normalize(o.n), F.cam.xyz - o.p) < 0.0) { alb = mix(vec3f(0.80, 0.77, 0.72), vec3f(0.42, 0.38, 0.34), (1.0 - smoothstep(0.05, 0.16, l)) * 0.75); }
   if (F.res.w > 0.5) { alb = mix(alb, vec3f(0.75, 0.02, 0.02), f.e.z); }
   return vec4f(tone(plumeShade(o.p, o.n, o.t, side * hand, f.e.x, v, o.sx.x, alb, shadow(o.p, normalize(o.n)), 0.0)), v.cover);
