@@ -68,7 +68,7 @@ export class World {
     if (h) { if (!f.on || !f.to) { f.p = h.p; f.v = [0, 0, 0]; } f.to = h; f.on = true; } else if (f.on) f.to = null;
     if (this.s.tool === 'groom') this.guide(h);
   }
-  release() { this.finger.on = false; if (this.draft) { const g = this.draft; this.draft = null; if (g.pts.length > 1) { this.guides.push(g); if (this.guides.length > 40) this.guides.shift(); this.apply(g, false); this.onGroomed?.(); } } }
+  release() { this.finger.on = false; if (this.draft) { const g = this.draft; this.draft = null; if (g.pts.length > 1) { if (g.pts.length > 18) g.pts = Array.from({ length: 18 }, (_, i) => g.pts[Math.round(i / 17 * (g.pts.length - 1))]); this.guides.push(g); if (this.guides.length > 40) this.guides.shift(); this.apply(g, false); this.onGroomed?.(); } } }
   /** A second finger landed: this was a camera move, not a stroke. */
   cancel() { this.draft = null; this.finger.on = false; this.finger.to = null; }
   blow(dir?: V3) { const v = dir ?? norm(add(mul(this.cam.right, this.cam.right[0] > 0 ? -1 : 1), [0, 0.08, 0])); this.gust = { front: -0.75, power: 1, dir: norm(v) }; }

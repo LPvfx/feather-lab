@@ -118,11 +118,11 @@ fn stepPose(f: Feather, q0: Pose, goal: vec4f, under: vec2f, over: vec2f, sideYa
 // ---- the vane: outline, barbs, splits, down
 fn halfWidth(s: f32, kind: f32, round: f32) -> f32 {
   let body: f32 = smoothstep(-0.04, 0.34, s) * pow(max(1.0 - pow(s, mix(2.6, 6.0, round)), 0.0), mix(0.72, 0.5, round));
-  let long: f32 = smoothstep(-0.02, 0.10, s) * pow(max(1.0 - pow(s, mix(5.0, 14.0, round)), 0.0), 0.6) * (0.86 + 0.14 * s);
-  return select(body, long, kind > 2.5);
+  let remex: f32 = smoothstep(-0.02, 0.10, s) * pow(max(1.0 - pow(s, mix(5.0, 14.0, round)), 0.0), 0.6) * (0.86 + 0.14 * s);
+  return select(body, remex, kind > 2.5);
 }
 fn vane(s: f32, x: f32, L: f32, W: f32, f: Feather, open: f32, px: f32) -> Vane {
-  let seed: f32 = f.c.z; let kind: f32 = f.a.w; let side: f32 = select(-1.0, 1.0, x > 0.0); let long: f32 = select(0.0, 1.0, kind > 2.5);
+  let seed: f32 = f.c.z; let kind: f32 = f.a.w; let side: f32 = select(-1.0, 1.0, x > 0.0); let remex: f32 = select(0.0, 1.0, kind > 2.5);
   let tanA: f32 = tan(f.d.z * (1.0 - 0.45 * s)); let ax: f32 = abs(x) * W;
   let w: f32 = halfWidth(s, kind, f.d.x) * (1.0 + f.d.y * side * 0.75) / (1.0 + abs(f.d.y) * 0.75);
   let rad: f32 = abs(x) / max(w, 0.0001);
@@ -130,24 +130,24 @@ fn vane(s: f32, x: f32, L: f32, W: f32, f: Feather, open: f32, px: f32) -> Vane 
   // barb coordinate: where along the shaft the barb through this point began. Barbs sweep towards the tip.
   let wob: f32 = (noise2(vec2f(s * 9.0 + seed * 60.0, side * 3.0 + rad * 1.5)) - 0.5) * (0.018 + 0.05 * open);
   let q: f32 = s - (ax / tanA) / L * (1.0 - 0.18 * min(rad, 1.0)) + wob;
-  let N: f32 = mix(clamp(L * 760.0, 34.0, 78.0), 170.0, long); let phase: f32 = q * N;
+  let N: f32 = mix(clamp(L * 760.0, 34.0, 78.0), 170.0, remex); let phase: f32 = q * N;
   let fw: f32 = px * N / L * (1.0 + 1.0 / tanA) * 0.75; let detail: f32 = 1.0 - smoothstep(0.22, 0.75, fw);
   let id: f32 = floor(phase); let hs: f32 = h21(vec2f(id + side * 311.0, seed * 713.0));
   // barb tips end at slightly different lengths, more so on soft plumage
-  let ragged: f32 = (hs - 0.70) * mix(0.30, 0.55, soft) * mix(1.0, 0.18, long) * mix(0.35, 1.0, detail);
+  let ragged: f32 = (hs - 0.70) * mix(0.30, 0.55, soft) * mix(1.0, 0.18, remex) * mix(0.35, 1.0, detail);
   let e1: f32 = (1.0 + ragged - rad) * w * W; var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, e1);
   // splits: the vane parts between two barbs and the gap widens to the edge
-  let M: f32 = mix(7.0, 13.0, long); let cell: f32 = q * M + seed * 7.0; let ci: f32 = floor(cell); let hc: f32 = h21(vec2f(ci + side * 57.0, seed * 331.0));
+  let M: f32 = mix(7.0, 13.0, remex); let cell: f32 = q * M + seed * 7.0; let ci: f32 = floor(cell); let hc: f32 = h21(vec2f(ci + side * 57.0, seed * 331.0));
   let at: f32 = 0.25 + 0.5 * h11(hc * 77.0); let give: f32 = smoothstep(1.0 - hc, 1.15 - hc, open * 1.05 + 0.13);
   let reach: f32 = smoothstep(0.55 - 0.5 * give, 1.05, rad); let gap: f32 = give * reach * (0.05 + 0.30 * open);
   let gd: f32 = (abs(cell - ci - at) - gap) * L / M; cover = cover * mix(1.0, smoothstep(-0.5 * px, 0.8 * px, gd), smoothstep(0.0, 0.015, gap));
   // loose down near the root: separate wandering barbs with fine barbules
-  let downy: f32 = select(1.0 - smoothstep(f.d.w - 0.14, f.d.w + 0.05, s + rad * 0.10 * (1.0 - long)), 1.0, kind < 0.5);
+  let downy: f32 = select(1.0 - smoothstep(f.d.w - 0.14, f.d.w + 0.05, s + rad * 0.10 * (1.0 - remex)), 1.0, kind < 0.5);
   let n2: f32 = N * 0.32; let warp: f32 = (noise2(vec2f(q * 13.0 + seed * 9.0, rad * 3.5 + side * 5.0)) - 0.5) * 2.4 * rad; let dp: f32 = fract(q * n2 + warp) - 0.5;
   let dw: f32 = px * n2 / L * 1.4; let strand: f32 = 1.0 - smoothstep(0.15, 0.15 + max(dw, 0.12), abs(dp)); let fz: f32 = noise2(vec2f(phase * 1.7, rad * 40.0)) * 0.45;
   let fluffy: f32 = mix(0.62, clamp(strand + fz * (1.0 - rad * 0.5), 0.0, 1.0), 1.0 - smoothstep(0.4, 1.3, dw)); cover = cover * mix(1.0, fluffy * (1.0 - 0.75 * smoothstep(0.55, 1.05, rad)), downy);
   // the shaft tapers to nothing at the tip
-  let sw: f32 = mix(0.030, 0.052, long) * W * (1.04 - s) + 0.00022; let shaft: f32 = (1.0 - smoothstep(sw - 0.5 * px, sw + 0.7 * px, ax)) * smoothstep(3.0, 0.9, px / sw) * (1.0 - smoothstep(0.88, 0.97, s));
+  let sw: f32 = mix(0.030, 0.052, remex) * W * (1.04 - s) + 0.00022; let shaft: f32 = (1.0 - smoothstep(sw - 0.5 * px, sw + 0.7 * px, ax)) * smoothstep(3.0, 0.9, px / sw) * (1.0 - smoothstep(0.88, 0.97, s));
   cover = max(cover, shaft * step(s, 0.95));
   let gv: f32 = (phase - id - 0.5) * 2.0;
   return Vane(cover, rad, q, phase, detail, shaft, downy, gv);
