@@ -1,0 +1,19 @@
+{
+  "name": "feather-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Groom a bird's feathers with your finger. Procedural plumage simulated on the GPU.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "node --experimental-strip-types scripts/layering.ts"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
