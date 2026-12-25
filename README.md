@@ -1,0 +1,102 @@
+# Feather Lab
+
+A bird you can groom with your finger. Every feather is separate, grown by code and simulated on the GPU.
+
+**Live: https://feathers.thebigdayplan.com** (also https://feather-lab.laurie-priest.workers.dev)
+
+![A starling on a branch, and its wing and breast feathers close up](docs/screenshot.jpg)
+
+*Both images are rendered by the site's own WebGPU code.*
+
+## Controls
+
+| | Touch | Mouse |
+|---|---|---|
+| Stroke or groom | One finger | Left drag on the bird |
+| Orbit | Two fingers | Right drag, or left drag off the bird |
+| Zoom | Pinch | Wheel |
+| Blow | Double tap | Double click |
+
+The button at the bottom right opens species, stroke or groom, brush, wind, light, blow, sound, reset and share. A share link restores the species, the groom, the settings and the camera.
+
+Address options: `?debug=1` shows frame rate, feather count and renderer. `?renderer=webgl2` forces the fallback. `?species=starling|owl|jay|macaw` and `?feathers=4000` set the start.
+
+## Run it
+
+```
+npm install
+npm run dev       # local server
+npm run build     # type-check and build to dist/
+npm test          # layering and skin tests
+```
+
+There are no runtime dependencies and no downloaded assets. Birds, branch, background and sound are all generated in code. The site is a static-assets Cloudflare Worker (`wrangler.jsonc`).
+
+## How it works
+
+**Skin.** The body, two folded wings and the tail are parametric surfaces, baked to 64 x 49 grids of position, normal and direction (`src/bird/shape.ts`).
+
+**Placement.** About 2,600 body feathers grow in staggered rows, with size following the tract: small on the face, large on the flank. Wings carry lesser coverts, greater coverts, tertials, secondaries and primaries. The tail has twelve feathers (`src/bird/plumage.ts`).
+
+**Layering.** Each feather lies on its own lofted surface whose height is a fixed slope times the distance from its root. Surfaces with different roots never meet, so resting feathers cannot cross. This is the constraint-surface idea of Weber and Gornowicz [1]. `npm test` samples every overlapping pair and fails on any crossing.
+
+**Movement.** A compute shader steps every feather at 120 Hz: lift, sideways swing, tip lag, how far the vane has split, and growth. Forces are breeze, a gust front and the finger. Each feather is coupled to the two it rests on and the two that rest on it, and cannot sink below those beneath, so the coat settles in overlapping order.
+
+**The vane.** Barbs are not geometry. The fragment shader works out which barb a pixel belongs to from the barb angle, using the relation between barb length, angle and vane width measured by Feo and Prum [2]. From that come barb-by-barb shading, loose hair-fine margins on body feathers, splits that open along barbs, and separate downy strands near the root. Detail fades with pixel size, so nothing pops as you zoom.
+
+**Light.** Barbs scatter light like fibres. Iridescence is interference in a keratin film, evaluated at three wavelengths and shifting with view angle, following the structures described for starlings by Yu et al. [3] and the barbule approach of Huang et al. [4].
+
+**Colour** comes from a pattern along each feather: base, middle, tip, bars, pencilling, fringes and spots (`src/bird/species.ts`).
+
+**Speed.** The top layers are drawn first so hidden pixels are never shaded, shadows need no fragment work, and resolution eases in small steps when frames run late.
+
+**WebGL2 fallback.** The same feather code is translated from WGSL to GLSL when the page loads. Feathers live in textures, and there are fewer of them.
+
+### Checked against photographs
+
+`scripts/plumage_stats.py` measures a crop of plumage: contrast at four scales, how streaky it is (0 blobs, 1 aligned lines), saturation and brightness. No photograph is used in the site.
+
+| Breast crop | Streak | Saturation | Brightness |
+|---|---|---|---|
+| Starling, photograph [8] | 0.64 | 0.29 | 0.026 |
+| Starling, first version | 0.35 | 0.46 | 0.142 |
+| Starling, after rebuilding the feathers | 0.35 | 0.37 | 0.022 |
+| Jay, photograph [9] | 0.51 | 0.26 | 0.122 |
+| Jay, first version | 0.45 | 0.42 | 0.448 |
+| Jay, after rebuilding the feathers | 0.61 | 0.39 | 0.323 |
+
+Brightness and colour moved a long way. The starling is still less streaky than the photograph, and the jay is still brighter and more saturated. The two "after" rows were measured shortly before the final spot shapes and skin fix.
+
+### Tests
+
+- `npm test`: no crossings, no skin folding back or turning inside out, shader and code agree on data layout
+- `scripts/check.py [URL]`: touch, two-finger camera, species change, rotation, share link, fallback message, GPU loss, and flicker across nine consecutive 60 fps frames. It fails if the page silently uses the wrong renderer
+- `scripts/groom_delay.py [URL]`: how many frames pass before feathers answer a grooming stroke
+- `scripts/soak.py webgl2|webgpu [URL]`: ten minutes of use
+- `scripts/cost.py [URL]`: relative drawing cost in software, for comparing versions only
+
+## Limits
+
+- Developed on a machine with no GPU. The only real-device frame rate so far is from an iPhone in Safari: 49 fps zoomed in, on an earlier version. **Later versions cost about a third as much to draw in software, but their frame rate on a phone has not been measured here.**
+- Feathers cannot cross at rest. In motion, a strong ruffle can still push some through each other.
+- Slow-motion footage was found but not measured, so the settling time is tuned by eye.
+- Body and wing shapes are simplified. Wings stay folded, and the bird does not turn its head or blink.
+- Iridescence uses a single film for each region and three wavelengths, not a full simulation of barbule structure.
+- There is no motion blur.
+
+## Sources
+
+1. Weber A.J., Gornowicz G. (2009). [Collision-free construction of animated feathers using implicit constraint surfaces](https://dblp.org/rec/journals/tog/WeberG09). *ACM Transactions on Graphics* 28(2). Read in abstract and in the related patent text.
+2. Feo T.J., Prum R.O. (2014). [Paper on vane asymmetry in parrot tail feathers](https://prumlab.yale.edu/sites/default/files/feo_prum_2014.pdf). Barb lengths and angles, and vane width = length x sin(angle).
+3. Yu Y., Weidlich A., Walter B., d'Eon E. (2024). [Appearance modeling of iridescent feathers with diverse nanostructures](https://par.nsf.gov/servlets/purl/10592960). SIGGRAPH Asia.
+4. Huang W. et al. (2022). [Rendering iridescent rock dove neck feathers](https://light.informatik.uni-bonn.de/?p=852). SIGGRAPH.
+5. [A surface-based appearance model for pennaceous feathers](https://zaguan.unizar.es/record/145695/files/texto_completo.pdf) (University of Zaragoza, 2024). Representing barbs and barbules on a surface instead of as curves.
+6. Baron J., Dhillon D.S., Patterson E. (2021). [Procedural shading for rendering the appearance of feathers](https://par.nsf.gov/servlets/purl/10410854). SIGGRAPH Posters.
+7. Wetmore A. (1936). [The number of contour feathers in passeriform and related birds](https://sora.unm.edu/node/17064). *The Auk* 53(2).
+8. Photograph, [Sturnus vulgaris, Toulouse](https://commons.wikimedia.org/wiki/File:Toulouse_-_Sturnus_vulgaris_-_2012-02-26_-_3.jpg), Wikimedia Commons. Reference only.
+9. Photograph, [Garrulus glandarius](https://commons.wikimedia.org/wiki/File:Garrulus_glandarius_1_Luc_Viatour.jpg) by Luc Viatour, Wikimedia Commons. Reference only.
+10. Photograph, [Ruffled nuthatch](https://commons.wikimedia.org/wiki/File:Ruffled_nuthatch_(26545310646).jpg), Wikimedia Commons. How plumage parts to show dark down. Reference only.
+
+## Licence
+
+MIT
