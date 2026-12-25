@@ -67,3 +67,10 @@ export function volumes(body: Body, rig: Rig): Float32Array {
   for (const s of [1, -1]) { ball([s * 4.1, 18.4, 1.0], [1.9, 2.1, 1.9], [0.55, 0.22, 0.18], pl); M.tube((t) => body.carry(legAt(t, s)), (t) => LEG_R(t) * 0.82, () => [0.55, 0.22, 0.18], 5, 16, 14); const wr = rig.wing[s > 0 ? 0 : 1], B = wingBend(wr, (v, d) => body.place(v, d)), k = skeleton(wr.fold), J = [k.shoulder, k.elbow, k.wrist, k.tip]; for (let i = 0; i < 3; i++) M.tube((t) => { const q = bend(B, mix(J[i][0], J[i + 1][0], t), mix(J[i][1], J[i + 1][1], t), 0); return [q[0] * s, q[1], q[2]]; }, (t) => (0.35 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (i < 2 ? 1 : 0.3)), () => i < 2 ? [0.55, 0.22, 0.18] : [0.60, 0.57, 0.48], 5, 10, 10); }
   return new Float32Array(M.a);
 }
+
+/** The arm inside one wing, as the shader's wingSolid reads it: each corner is (place along the bones 0 to 3, angle round, radius). Ochre above, white below. */
+export function arm(): Float32Array {
+  const M = new Mesh(), NT = 36, NA = 10, R = (t: number) => { const k = [[0, 1.45], [1, 1.1], [2, 0.85], [2.7, 0.5], [3, 0.12]]; for (let i = 1; i < k.length; i++) if (t <= k[i][0]) return mix(k[i - 1][1], k[i][1], (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])); return 0.12; };
+  for (let i = 0; i < NT; i++) for (let j = 0; j < NA; j++) for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { const t = Math.min(2.9999, (i + x) / NT * 3), a = (j + y) / NA * TAU, up = Math.min(1, Math.max(0, 0.5 + Math.sin(a) * 1.5)); M.a.push(t * CM, a * CM, R(t) * CM, 0, 0, 1, mix(0.60, 0.50, up), mix(0.58, 0.36, up), mix(0.54, 0.17, up), 7, t, a); }
+  return new Float32Array(M.a);
+}

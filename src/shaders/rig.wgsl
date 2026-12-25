@@ -7,7 +7,7 @@ struct Pt { p: vec3f, n: vec3f, t: vec3f }
 fn rotAx(v: vec3f, k: vec3f, a: f32) -> vec3f { let c: f32 = cos(a); let s: f32 = sin(a); return v * c + cross(k, v) * s + k * (dot(k, v) * (1.0 - c)); }
 fn rotX(v: vec3f, c: f32, s: f32) -> vec3f { return vec3f(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
 /** Trunk space to the world: the trunk leans and sinks about the hips. */
-fn trunkP(p: vec3f) -> vec3f { let g: vec4f = rigAt(2); let h: vec3f = rigAt(3).xyz; return h + rotX(p - h, g.x, g.y) - vec3f(0.0, g.z, 0.0); }
+fn trunkP(p: vec3f) -> vec3f { let g: vec4f = rigAt(2); let h: vec3f = rigAt(3).xyz; return h + rotX(p - h, g.x, g.y) + vec3f(0.0, -g.z, rigAt(5).w); }
 fn trunkV(v: vec3f) -> vec3f { let g: vec4f = rigAt(2); return rotX(v, g.x, g.y); }
 /** The neck takes share w of the head's turn about the pivot. Method 0 turns by a share of the angle, 1 blends straight across, 2 blends and then puts back the lost width. */
 fn neckP(p: vec3f, w: f32) -> vec3f {
@@ -45,6 +45,8 @@ fn bodyPt(f: Feather, q: Pose, s: f32, x: f32) -> Pt {
   if (mode < 0.5) { c.x = c.x * (1.0 + 0.02 * rigAt(2).w * smoothstep(9.0, 13.0, c.y) * (1.0 - smoothstep(18.0, 22.0, c.y))); }
   return poseBody(Pt(c + b * x - n * (cup * x * x * 0.5), normalize(n + b * (cup * x) + t * (-ruff * 0.5 * s)), t), f.e.z, mode);
 }
+const AX: vec3f = vec3f(0.0, 0.809, 0.588);
+const AXP: vec3f = vec3f(0.0, 18.6, 0.9);
 fn pick8(a: vec4f, b: vec4f, k: i32) -> f32 { if (k < 4) { return a[k]; } return b[k - 4]; }
 /** Flat wing space to trunk space for the left wing, then onto the body: nothing may be nearer the skin than the coat is thick, and a folded wing takes the body's shape. */
 fn wingTo(c: vec3f, base: i32) -> vec3f {
@@ -52,7 +54,9 @@ fn wingTo(c: vec3f, base: i32) -> vec3f {
   // a wing laid on the flank curls round the body: flat x becomes distance round a cylinder on the body's axis, tightening only as the wing seats
   let h: f32 = c.z + flex * (c.x * c.x + c.y * c.y); let kap: f32 = wr * wr * wr / 6.2; var ex: f32 = c.x; var en: f32 = h;
   if (kap > 0.0001) { let an: f32 = c.x * kap; ex = sin(an) / kap + h * sin(an); en = (cos(an) - 1.0) / kap + h * cos(an); }
-  let l: vec3f = vec3f(ex, c.y, en + wr * 2.8); var q: vec3f = vec3f(dot(r0.xyz, l) + r0.w, dot(r1.xyz, l) + r1.w, dot(r2.xyz, l) + r2.w);
+  let l: vec3f = vec3f(ex, c.y, en + wr * 2.3); var q: vec3f = vec3f(dot(r0.xyz, l) + r0.w, dot(r1.xyz, l) + r1.w, dot(r2.xyz, l) + r2.w);
+  // folded wings close in over the rump: the further back along the body, the nearer its axis
+  let rel: vec3f = q - AXP; let al: f32 = dot(rel, AX); q = q - (rel - AX * al) * (0.30 * wr * smoothstep(3.0, 24.0, -al));
   let d: f32 = volumeAt(q); let e: f32 = 0.7;
   let g: vec3f = vec3f(volumeAt(q + vec3f(e, 0.0, 0.0)) - volumeAt(q - vec3f(e, 0.0, 0.0)), volumeAt(q + vec3f(0.0, e, 0.0)) - volumeAt(q - vec3f(0.0, e, 0.0)), volumeAt(q + vec3f(0.0, 0.0, e)) - volumeAt(q - vec3f(0.0, 0.0, e)));
   let gl: f32 = length(g); let m: f32 = 0.85; let push: f32 = m + 0.45 * log(1.0 + exp(clamp((d - m) / 0.45, -20.0, 20.0)));
@@ -72,4 +76,16 @@ fn wingPt(f: Feather, s: f32, x: f32, hand: f32) -> Pt {
   let roll: f32 = mix(r1, r2, v); let c0: vec3f = vec3f(root + t0 * (s * len) + b0 * x, mix(h1, h2, v) + roll * x); let slope: f32 = ((h2 - h1) + (r2 - r1) * x) * 7.0 / len;
   let p: vec3f = wingTo(c0, base); let tt: vec3f = normalize(wingTo(c0 + vec3f(t0, slope) * 0.2, base) - p); let bb: vec3f = wingTo(c0 + vec3f(b0, roll) * 0.2, base) - p; let mir: vec3f = vec3f(hand, 1.0, 1.0);
   return Pt(trunkP(p * mir), trunkV(normalize(cross(tt, bb)) * mir), trunkV(tt * mir));
+}
+
+/** The arm inside the wing: a flattened tube along shoulder, elbow, wrist and tip, carried by the same steps as the feathers. p is (place along the bones, 0 to 3; angle round; radius in cm). */
+fn wingSolid(p: vec3f, hand: f32) -> Pt {
+  let base: i32 = select(7, 13, hand < 0.0); let j0: vec4f = rigAt(base); let j1: vec4f = rigAt(base + 1); let seg: f32 = min(floor(p.x), 2.0); let u: f32 = p.x - seg;
+  var A: vec2f = vec2f(0.0, 0.0); var B: vec2f = j0.xy; var d0: vec2f = normalize(j0.xy); var d2: vec2f = normalize(j0.zw - j0.xy);
+  if (seg > 0.5) { A = j0.xy; B = j0.zw; d2 = normalize(j1.xy - j0.zw); }
+  if (seg > 1.5) { A = j0.zw; B = j1.xy; d0 = normalize(j0.zw - j0.xy); }
+  let d1: vec2f = normalize(B - A); let dir: vec2f = normalize(mix(mix(d0, d1, clamp(0.5 + u * 2.0, 0.0, 1.0)), d2, clamp((u - 0.75) * 2.0, 0.0, 1.0)));
+  let nr: vec2f = vec2f(-dir.y, dir.x); let ca: f32 = cos(p.y); let sa: f32 = sin(p.y); let c0: vec3f = vec3f(mix(A, B, u) + nr * (ca * p.z * 1.5), (sa * 0.30 - 0.30) * p.z); let o1: vec3f = vec3f(nr * ca * 0.4, sa);
+  let q: vec3f = wingTo(c0, base); let nn: vec3f = normalize(wingTo(c0 + o1 * 0.25, base) - q); let mir: vec3f = vec3f(hand, 1.0, 1.0);
+  return Pt(trunkP(q * mir), trunkV(nn * mir), trunkV(nn * mir));
 }

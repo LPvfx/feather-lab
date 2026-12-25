@@ -29,7 +29,7 @@ export const KINDS: Kind[] = [
   K('gpc', 'Primary covert', 8.5, 0.8, 1.25, { peak: 0.5, tip: 0.5, fringe: 0.38, barb: 0.55, bars: 1.4, pepper: 0.7, white: 0.1, down: 0.16, basis: 'fringe measured, sizes estimated' }),
   K('gsc', 'Greater covert', 8.5, 1.35, 1.6, { peak: 0.45, tip: 0.62, fringe: 0.5, barb: 0.6, bars: 1.2, pepper: 0.8, dot: 1, white: 0.05, down: 0.22, basis: 'relative width and fringe measured, length estimated' }),
   K('rc', 'Tail, centre', 12.5, 1.75, 1.75, { peak: 0.55, tip: 0.72, fringe: 0.3, barb: 0.55, bars: 4, pepper: 0.55, dot: 0.5, white: 0.1, tone: 'tail', down: 0.07 }),
-  K('ro', 'Tail, outer', 12, 0.95, 2.1, { peak: 0.6, tip: 0.55, fringe: 0.3, barb: 0.52, bars: 4, pepper: 0.2, white: 0.5, tone: 'tail', down: 0.07 }),
+  K('ro', 'Tail, outer', 12, 0.95, 2.1, { peak: 0.6, tip: 0.55, fringe: 0.3, barb: 0.52, bars: 4, pepper: 0.2, white: 0.3, tone: 'tail', down: 0.07 }),
   K('scap', 'Scapular', 7, 1.2, 1.25, { peak: 0.42, tip: 0.5, fringe: 0.6, barb: 0.55, pepper: 1.25, dot: 1, down: 0.42 }),
   K('back', 'Back', 5, 0.9, 0.9, { peak: 0.42, tip: 0.45, fringe: 0.55, barb: 0.5, pepper: 0.9, dot: 1, down: 0.5 }),
   K('breast', 'Breast', 5, 1.0, 1.0, { peak: 0.45, tip: 0.35, fringe: 1.0, barb: 0.40, perCm: 20, pepper: 0, dot: 0.4, down: 0.5, tone: 'white', loose: 0.6 }),

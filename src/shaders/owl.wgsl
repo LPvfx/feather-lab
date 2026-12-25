@@ -9,6 +9,8 @@
 @group(0) @binding(7) var volS: sampler;
 @group(1) @binding(0) var shadowT: texture_depth_2d;
 @group(1) @binding(1) var shadowS: sampler_comparison;
+@group(2) @binding(0) var skyT: texture_2d<f32>;
+@group(2) @binding(1) var skyS: sampler;
 fn skinAt(x: i32, y: i32) -> vec4f { return vec4f(0.0); }
 fn rigAt(i: i32) -> vec4f { return rig[i]; }
 fn layerAt(x: i32, y: i32) -> vec4f { return textureLoad(layerT, vec2i(x, y), 0); }
@@ -37,6 +39,12 @@ fn owlAt(i: u32, at: vec2f, pad: f32) -> FO {
   if (q.b.w > 2.5 && dot(normalize(o.n), F.cam.xyz - o.p) < 0.0) { alb = mix(vec3f(0.80, 0.77, 0.72), vec3f(0.42, 0.38, 0.34), (1.0 - smoothstep(0.05, 0.16, l)) * 0.75); }
   return vec4f(tone(plumeShade(o.p, o.n, o.t, side * hand, f.e.x, v, o.sx.x, alb, shadowSoft(o.p, normalize(o.n), 0.011 * soft), skySeen(o.p, normalize(o.n)), soft)), v.cover);
 }
-fn solidAt(p: vec3f, n: vec3f, sk: vec2f) -> Pt { var q = poseBody(Pt(p / CMU, n, n), sk.x, sk.y); q.p = q.p * CMU; return q; }
+fn solidAt(p: vec3f, n: vec3f, sk: vec2f) -> Pt { var q: Pt; if (sk.y > 3.5 && sk.y < 4.5) { q = wingSolid(p / CMU, sk.x); } else { q = poseBody(Pt(p / CMU, n, n), sk.x, sk.y); } q.p = q.p * CMU; return q; }
 @vertex fn owlSolidVS(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f, @location(4) sk: vec2f) -> SO { let q = solidAt(p, n, sk); var o: SO; o.p = q.p; o.n = q.n; o.c = c; o.uv = uv; o.pos = F.vp * vec4f(q.p, 1.0); return o; }
 @vertex fn owlSolidShadowVS(@location(0) p: vec3f, @location(1) n: vec3f, @location(4) sk: vec2f) -> @builtin(position) vec4f { return F.svp * vec4f(solidAt(p, n, sk).p, 1.0); }
+
+// The backdrop is the same in every frame for a given direction, so it is painted once into a picture of all directions and looked up after that.
+@fragment fn skyBakeFS(o: BO) -> @location(0) vec4f { let az = o.d.x * 3.14159265; let y = o.d.y; let r = sqrt(max(1.0 - y * y, 0.0)); return vec4f(tone(duskAt(vec3f(sin(az) * r, y, cos(az) * r))), 1.0); }
+@fragment fn skyFS(o: BO) -> @location(0) vec4f {
+  let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w); let c = textureSampleLevel(skyT, skyS, vec2f(atan2(d.x, d.z) / 6.2831853 + 0.5, 0.5 - d.y * 0.5), 0.0).rgb;
+  let g = h21(floor(o.pos.xy)) - 0.5; return vec4f(c * (1.0 - 0.10 * dot(o.d, o.d)) + g / 255.0, 1.0); }

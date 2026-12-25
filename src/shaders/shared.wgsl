@@ -3,7 +3,7 @@
 fn inMap(uv: vec2f) -> f32 { return step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5); }
 fn tapSun(uv: vec2f, z: f32) -> f32 { return mix(1.0, textureSampleCompareLevel(shadowT, shadowS, vec2f(clamp(uv.x, 0.002, 0.998) * 0.5, uv.y), z), inMap(uv)); }
 fn shadowSoft(p: vec3f, n: vec3f, off: f32) -> f32 {
-  let q = F.svp * vec4f(p + n * (0.0016 + off) + F.sun.xyz * (0.0035 + off * 0.5), 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; let e = 2.1 / F.res.z; var s = tapSun(uv, q.z) * 0.28;
+  let q = F.svp * vec4f(p + n * (0.0016 + off) + F.sun.xyz * (0.0035 + off * 0.5), 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; let e = 2.1 / F.res.z; if (F.look.w > 0.5) { return tapSun(uv, q.z); } var s = tapSun(uv, q.z) * 0.28;
   s += (tapSun(uv + vec2f(0.6, 0.9) * e, q.z) + tapSun(uv + vec2f(-0.9, 0.6) * e, q.z) + tapSun(uv + vec2f(-0.6, -0.9) * e, q.z) + tapSun(uv + vec2f(0.9, -0.6) * e, q.z)) * 0.18; return s; }
 fn shadow(p: vec3f, n: vec3f) -> f32 { return shadowSoft(p, n, 0.0); }
 /** Share of the sky that reaches a point, from a wide blur of the picture taken from above. */
@@ -40,10 +40,13 @@ struct SO { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n
 struct BO { @builtin(position) pos: vec4f, @location(0) d: vec2f, @location(1) @interpolate(flat) k: f32 }
 @vertex fn backVS(@builtin(vertex_index) i: u32) -> BO { var o: BO; let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0; o.pos = vec4f(p, 1.0, 1.0); o.d = p; return o; }
 // a hedge and a pale sky, far out of focus
-@fragment fn duskFS(o: BO) -> @location(0) vec4f {
-  let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w); let a = noise2(vec2f(d.x * 3.1 + 13.0, d.z * 3.1 + d.y * 2.0 + 9.0)); let b = noise2(vec2f(d.x * 7.3 + 41.0, d.z * 7.3 + d.y * 6.0 + 19.0)); let m = a * 0.65 + b * 0.35;
+fn duskAt(d: vec3f) -> vec3f {
+  let a = noise2(vec2f(d.x * 3.1 + 13.0, d.z * 3.1 + d.y * 2.0 + 9.0)); let b = noise2(vec2f(d.x * 7.3 + 41.0, d.z * 7.3 + d.y * 6.0 + 19.0)); let m = a * 0.65 + b * 0.35;
   let rise = smoothstep(-0.30, 0.34, d.y + (m - 0.5) * 0.45); var c = mix(vec3f(0.085, 0.098, 0.058), vec3f(0.225, 0.245, 0.215), rise); c = mix(c, vec3f(0.205, 0.165, 0.115), smoothstep(0.52, 0.80, noise2(vec2f(d.x * 4.4 + 3.0, d.z * 4.4 + 30.0))) * (1.0 - rise) * 0.7); c = c * (0.84 + 0.36 * b);
   let az = atan2(d.x, d.z); // lights far out of focus
   for (var i = 0; i < 40; i++) { let h = f32(i); let ca = (h + h11(h * 3.1 + 2.0)) * 0.15708 - 3.14159; let q = vec2f(az - ca - 6.28318 * round((az - ca) / 6.28318), d.y - (h11(h * 7.7) * 0.55 - 0.20)); let l = length(q) / (0.045 + 0.06 * h11(h * 5.3)); c += vec3f(0.070, 0.078, 0.060) * (1.0 - smoothstep(0.86, 1.0, l)) * (0.55 + 0.45 * l * l) * (0.25 + 0.75 * h11(h * 9.1)); }
-  let g = h21(floor(o.pos.xy)) - 0.5; return vec4f(tone(c * (1.0 - 0.18 * dot(o.d, o.d))) + g / 255.0, 1.0); }
+  return c; }
+@fragment fn duskFS(o: BO) -> @location(0) vec4f {
+  let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w);
+  let g = h21(floor(o.pos.xy)) - 0.5; return vec4f(tone(duskAt(d) * (1.0 - 0.18 * dot(o.d, o.d))) + g / 255.0, 1.0); }
 

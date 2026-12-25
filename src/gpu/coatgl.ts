@@ -19,7 +19,7 @@ vec4 clip(vec4 p) { return vec4(p.xy, 2.0 * p.z - p.w, p.w); }
 export const SHADOW = `uniform sampler2DShadow shadowT;
 float inMap(vec2 uv) { return step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5); }
 float tapSun(vec2 uv, float z) { return mix(1.0, texture(shadowT, vec3(clamp(uv.x, 0.002, 0.998) * 0.5, uv.y, z)), inMap(uv)); }
-float shadowSoft(vec3 p, vec3 n, float off) { vec4 q = F.svp * vec4(p + n * (0.0016 + off) + F.sun.xyz * (0.0035 + off * 0.5), 1.0); vec2 uv = q.xy * 0.5 + 0.5; float e = 2.1 / F.res.z; return tapSun(uv, q.z) * 0.28 + (tapSun(uv + vec2(0.6, -0.9) * e, q.z) + tapSun(uv + vec2(-0.9, -0.6) * e, q.z) + tapSun(uv + vec2(-0.6, 0.9) * e, q.z) + tapSun(uv + vec2(0.9, 0.6) * e, q.z)) * 0.18; }
+float shadowSoft(vec3 p, vec3 n, float off) { vec4 q = F.svp * vec4(p + n * (0.0016 + off) + F.sun.xyz * (0.0035 + off * 0.5), 1.0); vec2 uv = q.xy * 0.5 + 0.5; float e = 2.1 / F.res.z; if (F.look.w > 0.5) return tapSun(uv, q.z); return tapSun(uv, q.z) * 0.28 + (tapSun(uv + vec2(0.6, -0.9) * e, q.z) + tapSun(uv + vec2(-0.9, -0.6) * e, q.z) + tapSun(uv + vec2(-0.6, 0.9) * e, q.z) + tapSun(uv + vec2(0.9, 0.6) * e, q.z)) * 0.18; }
 float shadow(vec3 p, vec3 n) { return shadowSoft(p, n, 0.0); }
 float skySeen(vec3 p, vec3 n) { vec4 q = F.skyVp * vec4(p + n * 0.024 + vec3(0.0, 0.012, 0.0), 1.0); vec2 uv = q.xy * 0.5 + 0.5; float r = F.look.x, s = 0.0; int taps = F.look.z < 1.5 ? 8 : int(F.look.z); for (int i = 0; i < taps; i++) { float a = float(i) * 2.399963, d = sqrt((float(i) + 0.5) / float(taps)) * r; vec2 c = uv + vec2(cos(a), -sin(a)) * d; s += mix(1.0, texture(shadowT, vec3(clamp(c.x, 0.002, 0.998) * 0.5 + 0.5, c.y, q.z - 0.004 * d / max(r, 1e-5))), inMap(c)); } return mix(0.30, 1.0, s / float(taps)); }
 `;
@@ -65,10 +65,12 @@ void main() { vec3 n = normalize(vN), V = normalize(F.cam.xyz - vP), a = vC.xyz;
   o = vec4(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, smoothstep(1.6, 7.5, length(vP)) * 0.92)), 1.0); }`;
 export const BACK_VS = `#version 300 es
 out vec2 vD; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vD = p; gl_Position = vec4(p, 1.0, 1.0); }`;
-export const BACK_FS = HEAD + `in vec2 vD; out vec4 o;
-void main() { vec3 d = normalize(F.fwd.xyz + F.right.xyz * vD.x * F.right.w * F.up.w + F.up.xyz * vD.y * F.right.w); float a = noise2(vec2(d.x * 3.1 + 13.0, d.z * 3.1 + d.y * 2.0 + 9.0)), b = noise2(vec2(d.x * 7.3 + 41.0, d.z * 7.3 + d.y * 6.0 + 19.0)), m = a * 0.65 + b * 0.35, rise = smoothstep(-0.30, 0.34, d.y + (m - 0.5) * 0.45);
+export const DUSK = `vec3 duskAt(vec3 d) { float a = noise2(vec2(d.x * 3.1 + 13.0, d.z * 3.1 + d.y * 2.0 + 9.0)), b = noise2(vec2(d.x * 7.3 + 41.0, d.z * 7.3 + d.y * 6.0 + 19.0)), m = a * 0.65 + b * 0.35, rise = smoothstep(-0.30, 0.34, d.y + (m - 0.5) * 0.45);
   vec3 c = mix(vec3(0.085, 0.098, 0.058), vec3(0.225, 0.245, 0.215), rise); c = mix(c, vec3(0.205, 0.165, 0.115), smoothstep(0.52, 0.80, noise2(vec2(d.x * 4.4 + 3.0, d.z * 4.4 + 30.0))) * (1.0 - rise) * 0.7); c *= 0.84 + 0.36 * b; float az = atan(d.x, d.z); for (int i = 0; i < 40; i++) { float h = float(i), ca = (h + h11(h * 3.1 + 2.0)) * 0.15708 - 3.14159; vec2 q = vec2(az - ca - 6.28318 * floor((az - ca) / 6.28318 + 0.5), d.y - (h11(h * 7.7) * 0.55 - 0.20)); float l = length(q) / (0.045 + 0.06 * h11(h * 5.3)); c += vec3(0.070, 0.078, 0.060) * (1.0 - smoothstep(0.86, 1.0, l)) * (0.55 + 0.45 * l * l) * (0.25 + 0.75 * h11(h * 9.1)); }
-  o = vec4(tone(c * (1.0 - 0.18 * dot(vD, vD))) + (h21(floor(gl_FragCoord.xy)) - 0.5) / 255.0, 1.0); }`;
+  return c; }
+`;
+export const BACK_FS = HEAD + DUSK + `in vec2 vD; out vec4 o;
+void main() { vec3 d = normalize(F.fwd.xyz + F.right.xyz * vD.x * F.right.w * F.up.w + F.up.xyz * vD.y * F.right.w); o = vec4(tone(duskAt(d) * (1.0 - 0.18 * dot(vD, vD))) + (h21(floor(gl_FragCoord.xy)) - 0.5) / 255.0, 1.0); }`;
 export const EMPTY = `#version 300 es
 precision mediump float; void main() {}`;
 
