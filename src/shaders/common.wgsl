@@ -8,6 +8,7 @@ struct Frame {
   touch: vec4f, touchV: vec4f,                           // finger: position+radius, velocity+pressure
   misc: vec4f,                                           // feather count, breath, softness, segments
   look: vec4f,                                           // detail, blend between species, zoom, unused
+  skyVp: mat4x4f,                                        // straight down, for how much sky a point sees
 }
 struct Feather { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f }
 struct Pose { a: vec4f, b: vec4f, g: vec4f }             // a: lift, speed, yaw, speed  b: open, bend, speed, growth  g: length, direction, curl, -

@@ -15,9 +15,9 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
   const U = GPUBufferUsage, T = GPUTextureUsage, mk = (size: number, usage: number) => device.createBuffer({ size: Math.ceil(size / 4) * 4, usage });
   const load = (d: Float32Array | Uint32Array | Uint16Array, usage: number) => { const b = mk(d.byteLength, usage | U.COPY_DST); device.queue.writeBuffer(b, 0, d as BufferSource, 0, d.length & ~1); return b; };
   const MAX = o.max, STEPS = 8, STRIDE = 512;
-  const ubo = mk(STRIDE * (STEPS + 1), U.UNIFORM | U.COPY_DST), regions = mk(100 * 16, U.UNIFORM | U.COPY_DST);
+  const skyU = mk(FRAME_WORDS * 4, U.UNIFORM | U.COPY_DST), skyF = new Float32Array(FRAME_WORDS), ubo = mk(STRIDE * (STEPS + 1), U.UNIFORM | U.COPY_DST), regions = mk(100 * 16, U.UNIFORM | U.COPY_DST);
   const feathers = mk(MAX * FEATHER_FLOATS * 4, U.STORAGE | U.COPY_DST), goals = mk(MAX * 16, U.STORAGE | U.COPY_DST), near = mk(MAX * 16, U.STORAGE | U.COPY_DST);
-  const spine = mk(o.coat ? 800 * 80 + 64 : 64, U.STORAGE | U.COPY_DST);
+  const spine = mk(o.coat ? 800 * 80 + 128 : 64, U.STORAGE | U.COPY_DST);
   const poses = [0, 1].map(() => mk(MAX * POSE_FLOATS * 4, U.STORAGE | U.COPY_DST | U.COPY_SRC));
   const skinT = device.createTexture({ size: [64, 588], format: 'rgba32float', usage: T.TEXTURE_BINDING | T.COPY_DST });
   const st = strip(o.seg), stV = load(st.v, U.VERTEX), stI = load(st.i, U.INDEX), wide = strip(14, 9), wdV = load(wide.v, U.VERTEX), wdI = load(wide.i, U.INDEX), si = skinIndex(), siB = load(si, U.INDEX);
@@ -30,7 +30,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
     { binding: 0, visibility: VF, buffer: { type: 'uniform' } }, { binding: 1, visibility: VF, texture: { sampleType: 'unfilterable-float' } },
     ...[2, 3].map((binding) => ({ binding, visibility: VF, buffer: { type: 'read-only-storage' as const } })), { binding: 4, visibility: VF, buffer: { type: 'uniform' } }, { binding: 5, visibility: VF, buffer: { type: 'read-only-storage' } }] });
   const shBGL = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } }] });
-  const shadowT = device.createTexture({ size: [o.shadow, o.shadow], format: 'depth32float', usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING }), shadowV = shadowT.createView();
+  const shadowT = device.createTexture({ size: [o.shadow * 2, o.shadow], format: 'depth32float', usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING }), shadowV = shadowT.createView();
   const sm = device.createShaderModule({ code: common + simSrc }), rm = device.createShaderModule({ code: common + plumeSrc + renderSrc });
   const mainPL = device.createPipelineLayout({ bindGroupLayouts: [drawBGL, shBGL] }), shPL = device.createPipelineLayout({ bindGroupLayouts: [drawBGL] });
   const v2: GPUVertexBufferLayout = { arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] };
@@ -51,6 +51,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
   const bg = (layout: GPUBindGroupLayout, r: GPUBindingResource[]) => device.createBindGroup({ layout, entries: r.map((resource, binding) => ({ binding, resource })) });
   const skV = skinT.createView(), simBG = [0, 1].map((k) => bg(simBGL, [B(ubo, FRAME_WORDS * 4), skV, B(feathers), B(goals), B(near), B(poses[k]), B(poses[1 - k])]));
   const drawBG = [0, 1].map((k) => bg(drawBGL, [B(ubo, FRAME_WORDS * 4), skV, B(feathers), B(poses[k]), B(regions), B(spine)]));
+  const skyBG = [0, 1].map((k) => bg(drawBGL, [B(skyU, FRAME_WORDS * 4), skV, B(feathers), B(poses[k]), B(regions), B(spine)]));
   const shBG = bg(shBGL, [shadowV, device.createSampler({ compare: 'less', magFilter: 'linear', minFilter: 'linear' })]);
   let msaa: GPUTexture | null = null, depth: GPUTexture | null = null, shot: GPUTexture | null = null, dead = false;
   const qs = timing ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null, qb = qs ? mk(16, U.QUERY_RESOLVE | U.COPY_SRC) : null, ring = qs ? [0, 1, 2].map(() => ({ b: mk(16, U.MAP_READ | U.COPY_DST), busy: false })) : [];
@@ -72,12 +73,13 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
       if (dead) return; const n = Math.min(times.length, STEPS), t = u[F.cam + 3]; u[F.res + 2] = o.shadow; u[F.misc] = count;
       for (let i = 0; i < n; i++) { u[F.cam + 3] = times[i]; device.queue.writeBuffer(ubo, STRIDE * (i + 1), u as BufferSource); }
       u[F.cam + 3] = t; device.queue.writeBuffer(ubo, 0, u as BufferSource);
+      skyF.set(u.subarray(0, FRAME_WORDS)); skyF.set(u.subarray(F.skyVp, F.skyVp + 16), F.svp); device.queue.writeBuffer(skyU, 0, skyF);
       const e = device.createCommandEncoder();
       if (n) { const c = e.beginComputePass(qs ? { timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 0 } } : undefined); c.setPipeline(pSim); for (let i = 0; i < n; i++) { c.setBindGroup(0, simBG[cur], [STRIDE * (i + 1)]); c.dispatchWorkgroups(Math.ceil(count / 64)); cur = 1 - cur; } c.end(); }
       if (draw) {
-        const s = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: shadowV, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } }); s.setBindGroup(0, drawBG[cur]);
+        const s = e.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: shadowV, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } }); for (const [half, group] of [[0, drawBG[cur]], [1, skyBG[cur]]] as const) { s.setViewport(half * o.shadow, 0, o.shadow, o.shadow, 0, 1); s.setBindGroup(0, group);
         if (!o.sheet) { s.setPipeline(sSkin); s.setIndexBuffer(siB, 'uint16'); s.drawIndexed(si.length); } if (solidN) { s.setPipeline(sSolid); s.setVertexBuffer(0, solid); s.draw(solidN); }
-        s.setPipeline(sFeather); if (wings) { s.setVertexBuffer(0, wdV); s.setIndexBuffer(wdI, 'uint16'); s.drawIndexed(wide.i.length, wings); } s.setVertexBuffer(0, stV); s.setIndexBuffer(stI, 'uint16'); s.drawIndexed(st.i.length, count - wings, 0, 0, wings); s.end();
+        s.setPipeline(sFeather); if (wings) { s.setVertexBuffer(0, wdV); s.setIndexBuffer(wdI, 'uint16'); s.drawIndexed(wide.i.length, wings); } s.setVertexBuffer(0, stV); s.setIndexBuffer(stI, 'uint16'); s.drawIndexed(st.i.length, count - wings, 0, 0, wings); } s.end();
         const m = e.beginRenderPass({ colorAttachments: [{ view: msaa!.createView(), resolveTarget: (shot ?? ctx.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'discard' }], depthStencilAttachment: { view: depth!.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 }, ...(qs && n ? { timestampWrites: { querySet: qs, endOfPassWriteIndex: 1 } } : {}) });
         m.setBindGroup(0, drawBG[cur]); m.setBindGroup(1, shBG);
         // nearest and solid first, the background last, so hidden pixels are rejected before they are shaded

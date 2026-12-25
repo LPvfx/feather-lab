@@ -22,6 +22,7 @@ fn plume(k: KindRow, s: f32, ax: f32, side: f32, L: f32, barb: f32, downy0: f32,
   // the fringe: hooks stop short of the margin, so the last few millimetres of each barb hang free
   let base: f32 = 1.0 - smoothstep(bare(L) + 0.10, bare(L) + 0.24, s); let free: f32 = clamp(k.a.w * select(1.0, 0.45, side < 0.0) / w + base * smoothstep(0.2, 0.3, L) * 0.55, 0.02, 0.9); let into: f32 = clamp((rad - (1.0 - free)) / free, 0.0, 1.0);
   let reach: f32 = 1.0 - free * (0.62 * hair * hair * mix(0.55, 1.0, detail) + 0.55 * max(clump, 0.0)); var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, (reach - rad) * w);
+  if (k.e.w > 0.2) { let ragged: f32 = mix(0.5, hair, detail); cover = cover * (1.0 - min(k.e.w * 1.5, 1.0) * smoothstep(0.46 + 0.42 * ragged, 0.80 + 0.30 * ragged, s + 0.10 * rad)) * smoothstep(0.02, 0.20, s + 0.10 * hair); }
   let part: f32 = max(into * 0.72, k.e.w * smoothstep(0.02, 0.35, rad) * 0.62); let aa: f32 = clamp(fw * 1.6, 0.16, 1.0);
   let comb: f32 = 1.0 - smoothstep(1.0 - part - aa * 0.5, 1.0 - part + aa * 0.5, abs(gv)); cover = cover * mix(1.0 - 0.45 * part, comb, detail);
   // splits between barbs, a few at rest and more when ruffled
@@ -56,13 +57,13 @@ fn plumeColour(k: KindRow, v: Plume, s: f32, ax: f32, side: f32, L: f32, seed: f
   c = mix(c, mix(k.a.xyz, vec3f(0.62, 0.59, 0.55), 0.5), v.fluff * 0.85); return mix(mix(c, vec3f(dot(c, vec3f(0.35, 0.5, 0.15))), 0.20), c, flight);
 }
 /** Owl vanes are velvety: soft, matt, lit through. Pale keratin also passes light on, which fills its own shadows. */
-fn plumeShade(p: vec3f, n0: vec3f, t0: vec3f, side: f32, barb: f32, v: Plume, s: f32, alb: vec3f, sh: f32, lift: f32) -> vec3f {
+fn plumeShade(p: vec3f, n0: vec3f, t0: vec3f, side: f32, barb: f32, v: Plume, s: f32, alb: vec3f, sh: f32, seen: f32, soft: f32) -> vec3f {
   let V: vec3f = normalize(F.cam.xyz - p); let face: f32 = select(-1.0, 1.0, dot(n0, V) > 0.0); let N0: vec3f = normalize(n0) * face; let T: vec3f = normalize(t0); let B: vec3f = normalize(cross(N0, T)) * face; let L: vec3f = F.sun.xyz;
   let A: f32 = barb * mix(1.0, 0.62, s); let Tb: vec3f = normalize(T * cos(A) + B * side * sin(A)); let up: vec3f = cross(Tb, N0); let wild: f32 = (v.hair - 0.5) * v.detail;
-  let N: vec3f = normalize(N0 + up * (v.groove * 0.34 * v.detail + wild * 0.22 + v.clump * 0.34) + B * side * min(v.rad, 1.0) * 0.20); let H: vec3f = normalize(L + V); let nl: f32 = dot(N, L);
-  let a: vec3f = alb * (1.0 + wild * 0.22 + v.clump * 0.24); let wrap: f32 = clamp((nl + 0.35) / 1.35, 0.0, 1.0); let thin: f32 = clamp(-nl * 0.6 + 0.10, 0.0, 1.0);
-  let ao: f32 = mix(1.0, 0.86, v.groove * v.groove * v.detail); let sky: vec3f = skyLight(N) * ao;
+  let N: vec3f = normalize(N0 + (up * (v.groove * 0.34 * v.detail + wild * 0.22 + v.clump * 0.34) + B * side * min(v.rad, 1.0) * 0.20) * (1.0 - 0.72 * soft)); let H: vec3f = normalize(L + V); let nl: f32 = dot(N, L);
+  let a: vec3f = alb * (1.0 + (wild * 0.22 + v.clump * 0.24) * (1.0 - 0.55 * soft)); let wrap: f32 = clamp((nl + 0.35) / 1.35, 0.0, 1.0); let thin: f32 = clamp(-nl * 0.6 + 0.10, 0.0, 1.0);
+  let ao: f32 = mix(1.0, 0.86, v.groove * v.groove * v.detail); let sky: vec3f = skyLight(N) * ao * seen;
   var c: vec3f = a * (F.sunCol.xyz * (wrap * sh + thin * 0.55 * (0.45 + 0.55 * sh)) + sky) + a * a * (F.sunCol.xyz * 0.20 * (0.35 + 0.65 * sh) + sky * 0.35);
-  let th: f32 = dot(Tb, H); let nv: f32 = max(dot(N, V), 0.0); c = c + F.sunCol.xyz * pow(max(1.0 - th * th, 0.0), 14.0) * clamp(nl, 0.0, 1.0) * sh * 0.020 * (0.4 + v.hair) + sky * pow(1.0 - nv, 3.0) * 0.10; // velvet rim
+  let th: f32 = dot(Tb, H); let nv: f32 = max(dot(N, V), 0.0); c = c + F.sunCol.xyz * pow(max(1.0 - th * th, 0.0), 14.0) * clamp(nl, 0.0, 1.0) * sh * 0.020 * (0.4 + v.hair) + sky * pow(1.0 - nv, 3.0) * (0.10 + 0.22 * soft); // velvet rim
   c = mix(c, mix(vec3f(0.62, 0.52, 0.34), vec3f(0.10, 0.060, 0.034), smoothstep(0.45, 0.85, s)) * (F.sunCol.xyz * clamp(nl, 0.0, 1.0) * sh + sky) + F.sunCol.xyz * pow(max(dot(N0, H), 0.0), 60.0) * sh * 0.12, v.shaft * 0.9); return c;
 }

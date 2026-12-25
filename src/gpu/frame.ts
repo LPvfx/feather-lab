@@ -1,6 +1,6 @@
-export const FRAME_WORDS = 96;
+export const FRAME_WORDS = 112;
 /** Word offsets into `struct Frame` in common.wgsl. */
-export const F = { vp: 0, svp: 16, cam: 32, right: 36, up: 40, fwd: 44, res: 48, sun: 52, sunCol: 56, sky: 60, ground: 64, wind: 68, gust: 72, gustDir: 76, touch: 80, touchV: 84, misc: 88, look: 92 } as const;
+export const F = { vp: 0, svp: 16, cam: 32, right: 36, up: 40, fwd: 44, res: 48, sun: 52, sunCol: 56, sky: 60, ground: 64, wind: 68, gust: 72, gustDir: 76, touch: 80, touchV: 84, misc: 88, look: 92, skyVp: 96 } as const;
 export const SOLID_FLOATS = 12; // position, normal, colour + material, uv
 export const POSE_FLOATS = 12;
 export const FEATHER_FLOATS = 20;

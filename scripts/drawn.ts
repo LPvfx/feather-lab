@@ -6,7 +6,7 @@ import { type Stack } from '../src/owl/resolve.ts';
 const SEG = 14, AC = 9, D = Math.PI / 180;
 const SV = Array.from({ length: SEG + 1 }, (_, i) => i / SEG);
 export function drawn(S: Stack, fold: number) {
-  const m = sampleAll(S), B = wingBend({ fold, open: 0, tail: 0, ruffle: 0, tailLift: 0 }), z = new Float32Array(m.count); let off = 0;
+  const m = sampleAll(S), B = wingBend({ fold, wrap: fold, lift: 0, sweep: 0, arch: 0, flex: 0 }), z = new Float32Array(m.count); let off = 0;
   const flat = (f: number, s: number, x: number) => { const q = S.q[f], g = s * (K - 1), k = Math.min(K - 2, Math.floor(g)), u = g - k, o = f * K + k, a = q.angle * D; return [q.x - Math.sin(a) * s * q.len + Math.cos(a) * x, q.y - Math.cos(a) * s * q.len - Math.sin(a) * x, S.h[o] + (S.h[o + 1] - S.h[o]) * u + (S.r[o] + (S.r[o + 1] - S.r[o]) * u) * x]; };
   for (let i = 0; i < m.count; i++) { const f = m.f[i], q = S.q[f], s = Math.min(0.999, (m.k[i] + m.t[i]) / (K - 1)), x = m.x[i]; let a = 0; while (a < SEG - 1 && SV[a + 1] < s) a++; const u = (s - SV[a]) / (SV[a + 1] - SV[a]), w = Math.max(vaneWidth(q.kind, s, x > 0, q.len) + 0.012 * q.len, Math.abs(x)), g = Math.abs(x) / w * (AC - 1) / 2, c = Math.min((AC - 1) / 2 - 1, Math.floor(g)), v = g - c, sg = Math.sign(x);
     const at = (s1: number, c1: number) => bend(B, ...(flat(f, s1, sg * c1 / ((AC - 1) / 2) * w) as [number, number, number])), A = at(SV[a], c), Q = at(SV[a], c + 1), R = at(SV[a + 1], c), T = at(SV[a + 1], c + 1), p = [0, 1, 2].map((e) => (A[e] * (1 - v) + Q[e] * v) * (1 - u) + (R[e] * (1 - v) + T[e] * v) * u); let [X, Y, Z] = flat(f, s, x); const z0 = Z;

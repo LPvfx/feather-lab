@@ -38,16 +38,16 @@ export const KINDS: Kind[] = [
   K('down', 'Down', 2.6, 0.95, 0.95, { peak: 0.5, tip: 0.6, fringe: 0.9, barb: 0.8, perCm: 12, pepper: 0, down: 1, tone: 'white' }),
 ];
 /** Small coverts of the front edge. On the wing these take the facial disc's slot, since the shader table holds sixteen. */
-export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.50, 0.50, { peak: 0.45, tip: 0.5, fringe: 0.28, barb: 0.46, pepper: 0.45, dot: 0.4, down: 0.0, tone: 'edge' });
+export const EDGE: Kind = K('edge', 'Marginal covert', 2.4, 0.46, 0.46, { peak: 0.45, tip: 0.35, fringe: 0.4, barb: 0.38, pepper: 0.45, dot: 0.4, down: 0.0, tone: 'edge', loose: 0.12 });
 /** Head and nape: small, soft, pale gold with a fine dark fleck. Legs: short white bristly feathers down to the toes. */
-const CROWN: Kind = K('crown', 'Crown and nape', 2.4, 0.52, 0.52, { peak: 0.5, tip: 0.5, fringe: 0.42, barb: 0.42, pepper: 0.25, dot: 0.4, down: 0.12, tone: 'crown', loose: 0.25 });
+const CROWN: Kind = K('crown', 'Crown and nape', 2.4, 0.52, 0.52, { peak: 0.5, tip: 0.5, fringe: 0.42, barb: 0.42, pepper: 0.25, dot: 0.4, down: 0.05, tone: 'crown', loose: 0.42 });
 const LEG: Kind = K('leg', 'Leg', 1.7, 0.30, 0.30, { peak: 0.5, tip: 0.3, fringe: 0.4, barb: 0.40, perCm: 20, pepper: 0, down: 0.3, tone: 'white', loose: 0.7 });
 /** Every kind on the whole owl. */
 export const ALL_KINDS = [...KINDS, EDGE, CROWN, LEG];
 export const WING_KINDS = KINDS.map((k) => (k.id === 'disc' ? EDGE : k));
 export const kind = (id: string) => WING_KINDS.findIndex((k) => k.id === id);
 const lin = (h: string) => [1, 3, 5].map((i) => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
-const TONES = { gold: ['#ddd2c0', '#b57c40', '#97774f'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#c49a62', '#5a3a20'], crown: ['#cba36c', '#c9995c', '#c39a68'], edge: ['#b98a55', '#b98a55', '#9c8260'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
+const TONES = { gold: ['#ddd2c0', '#b57c40', '#97774f'], white: ['#c9c3ba', '#e2dbcf', '#e8e2d8'], ruff: ['#d9c9b0', '#b8884e', '#4a2c16'], crown: ['#cba36c', '#c9995c', '#c39a68'], edge: ['#b98a55', '#b98a55', '#9c8260'], tail: ['#e0d8ca', '#b48a58', '#a08664'] } as const;
 /** Packed for `kinds` in plume.wgsl: five vec4s each. */
 export function packKinds(kinds = KINDS): Float32Array {
   const o = new Float32Array(20 * 20);
