@@ -138,7 +138,7 @@ fn vane(s: f32, x: f32, L: f32, W: f32, f: Feather, open: f32, px: f32) -> Vane 
   let id: f32 = floor(phase); let hs: f32 = h21(vec2f(id + side * 311.0, seed * 713.0)); let gv: f32 = (phase - id - 0.5) * 2.0;
   let reachB: f32 = 1.0 - loose * (0.42 * hs * hs * mix(0.5, 1.0, detail) + 0.30 * max(clump + 0.18, 0.0)); var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, (reachB - rad) * w * W);
   // towards the margin the barbs part, leaving fine gaps
-  let gap0: f32 = smoothstep(0.25, 1.0, max(rad, (s - 0.62) * 2.2)) * 0.80 * loose; let aa: f32 = clamp(fw * 1.6, 0.18, 1.0);
+  let gap0: f32 = smoothstep(0.25, 1.0, max(rad, (s - 0.62) * 2.2)) * 0.68 * loose; let aa: f32 = clamp(fw * 1.6, 0.18, 1.0);
   let hair: f32 = 1.0 - smoothstep(1.0 - gap0 - aa * 0.5, 1.0 - gap0 + aa * 0.5, abs(gv)); cover = cover * mix(1.0, mix(1.0 - 0.55 * gap0, hair, detail), step(0.02, gap0));
   // splits: the vane parts between two barbs and the gap widens to the edge
   let M: f32 = mix(5.0, 13.0, remex); let cell: f32 = q * M + seed * 7.0; let ci: f32 = floor(cell); let hc: f32 = h21(vec2f(ci + side * 57.0, seed * 331.0));
@@ -168,7 +168,7 @@ fn pattern(f: Feather, v: Vane, s: f32, x: f32, L: f32, W: f32, px: f32, r0: vec
   let bar: f32 = smoothstep(0.5, 0.72, abs(fract(bphase) - 0.5) * 2.0) * step(0.5, bars) * smoothstep(start, start + 0.1, s); c = c * mix(1.0, 0.10, bar * r3.y);
   let edge: f32 = smoothstep(0.80, 0.97, v.rad + 0.1 * noise1(v.phase * 0.35)) * r1.w; let tip: f32 = smoothstep(r2.w - r0.w, r2.w + r0.w, across + 0.03 * (noise1(x * 5.0 + seed * 50.0) - 0.5) + 0.05 * abs(x));
   // pale tips are teardrops lying along the shaft, narrow where they start
-  let k: f32 = clamp((s - r2.w + 0.07) / (1.07 - r2.w), 0.0, 1.0); let dropW: f32 = 0.95 * k * mix(0.55, 1.0, seed); let drop: f32 = (1.0 - smoothstep(dropW * 0.6, dropW + 0.12, v.rad)) * smoothstep(0.0, 0.25, k);
+  let k: f32 = clamp((s - r2.w + 0.07) / (1.07 - r2.w), 0.0, 1.0); let dropW: f32 = 0.80 * k * smoothstep(0.16, 0.75, seed); let drop: f32 = (1.0 - smoothstep(dropW * 0.6, dropW + 0.12, v.rad)) * smoothstep(0.0, 0.25, k);
   let tipM: f32 = max(select(tip, drop, r3.w > 0.05), edge * smoothstep(start, start + 0.25, s));
   c = mix(c, r2.xyz, tipM);
   if (r3.z < 0.01) { return c; }

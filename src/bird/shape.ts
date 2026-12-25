@@ -49,14 +49,16 @@ export function buildSkin(sh: Shape): Skin {
   };
   const A = add(c(sh.shoulder), mul(up(sh.shoulder), tl(sh.shoulder) * 0.12)), T: V3 = [sh.wingTip[0], sh.wingTip[1], 0];
   const ax = norm(sub(T, A)), down: V3 = ax[0] < 0 ? [-ax[1], ax[0], 0] : [ax[1], -ax[0], 0];
-  const chord = curve([[0, 0.10], [0.1, 0.62], [0.3, 1], [0.52, 0.92], [0.78, 0.5], [1, 0.16]]);
+  const chord = curve([[0, 0.35], [0.1, 0.72], [0.28, 1], [0.5, 0.86], [0.75, 0.46], [1, 0.12]]);
   const wing = (sg: number) => (u: number, v: number): V3 => {
     const e = (v - 0.5) * 2, h = chord(u) * sh.wingChord;
     const p = add(add(A, mul(sub(T, A), u)), mul(down, e * h + sh.wingRise * Math.sin(u * Math.PI) * -0.4));
     let z = 0, n = 0;
     for (const [i, j] of [[0, 0], [0.035, 0], [-0.035, 0], [0, 0.035], [0, -0.035]]) { z += flank(p[0] + i, p[1] + j); n++; }
-    const bulge = (1 - e * e * 0.9) * smooth(0, 0.16, u) * mix(1, 0.45, u);
-    return [p[0], p[1], sg * (Math.max(z / n, mix(0.05, 0.022, u)) * 0.985 + 0.008 + 0.034 * bulge)];
+    const bulge = (1 - e * e * 0.9) * smooth(0, 0.22, u) * mix(1, 0.45, u);
+    // the front and upper edges start beneath the body feathers, so the wing slides out from under the shoulder
+    const tuck = Math.max(smooth(0.20, 0.02, u), smooth(0.24, 0.02, v) * smooth(0.75, 0.45, u), 0.7 * smooth(0.86, 1, v) * smooth(0.5, 0.25, u));
+    return [p[0], p[1], sg * (Math.max(z / n, mix(0.05, 0.022, u)) * 0.985 + 0.008 + 0.030 * bulge - 0.024 * tuck)];
   };
   const R = c(0.965), td = norm([dir(0.93)[0], dir(0.93)[1] - sh.tailDrop, 0]), tn: V3 = td[0] < 0 ? [td[1], -td[0], 0] : [-td[1], td[0], 0];
   const tail = (u: number, v: number): V3 => {

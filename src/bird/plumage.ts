@@ -58,6 +58,8 @@ export function growPlumage(sp: Species, skin: Skin, want: number, seed = 7): Pl
       for (let i = 0; i < n; i++) { const e = i / (n - 1), [u, v, L, W, d] = f(e); push(s, u, v, kind, L, W, d, sp.pick(part, u, v, rand()), { bias: -0.0006 * i, ...o }); }
     };
     row(11, 'covert', COVERT, (e) => [0.285 * q ** 0.5 + 0.012 * e, mix(0.13, 0.9, e), 0.135 * q, 0.026 * q, mix(0.05, -0.04, e)], { round: 0.55, asym: 0.15, down: 0.2, stiff: 1.7, barb: 0.6 });
+    // the bend of the wing: a run of small stiff coverts along the lower edge (the jay's blue panel)
+    row(11, 'covert', COVERT, (e) => [0.12 + 0.31 * e, mix(0.70, 0.79, e), mix(0.095, 0.120, e) * q, (sp.id === 'jay' ? 0.034 : 0.0185) * q, 0.05], { round: 0.6, asym: 0.3, down: 0.06, stiff: 2.0, barb: 0.5, bias: 0.003 });
     row(3, 'tertial', FLIGHT, (e) => [0.30 + 0.05 * e, mix(0.2, 0.32, e), 0.26, 0.034, 0.03], { round: 0.7, asym: 0.1, down: 0.12, stiff: 2.4, barb: 0.58 });
     row(9, 'secondary', FLIGHT, (e) => [0.36 + 0.055 * e, mix(0.3, 0.86, e), mix(0.27, 0.235, e), 0.027, mix(0.02, -0.03, e)], { round: 0.6, asym: 0.3, down: 0.08, stiff: 3, barb: 0.5 });
     row(6, 'covert', COVERT, (e) => [0.40 + 0.03 * e, mix(0.6, 0.92, e), 0.1, 0.014, 0], { round: 0.4, asym: 0.35, down: 0.1, stiff: 2.4, barb: 0.52 });

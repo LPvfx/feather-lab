@@ -32,7 +32,7 @@ const perch: Shape = {
   lineY: [[0, 0.335], [0.06, 0.341], [0.12, 0.336], [0.22, 0.268], [0.36, 0.145], [0.6, 0.0], [0.85, -0.125], [1, -0.18]],
   wide: [[0, 0.007], [0.016, 0.022], [0.04, 0.045], [0.075, 0.071], [0.11, 0.083], [0.2, 0.085], [0.3, 0.112], [0.45, 0.152], [0.6, 0.15], [0.78, 0.103], [0.9, 0.055], [1, 0.026]],
   tall: [[0, 0.007], [0.016, 0.024], [0.04, 0.050], [0.075, 0.078], [0.11, 0.090], [0.2, 0.098], [0.3, 0.14], [0.45, 0.182], [0.6, 0.17], [0.78, 0.108], [0.9, 0.055], [1, 0.024]],
-  shoulder: 0.33, wingTip: [-0.47, -0.17], wingChord: 0.115, wingRise: 0.02, tailLen: 0.30, tailSpread: 0.055, tailDrop: 0.0, eye: [0.070, 0.192],
+  shoulder: 0.33, wingTip: [-0.53, -0.185], wingChord: 0.108, wingRise: 0.02, tailLen: 0.30, tailSpread: 0.055, tailDrop: 0.0, eye: [0.070, 0.192],
 };
 const scale = (k: [number, number][], f: number | ((u: number) => number)) => k.map(([u, y]) => [u, y * (typeof f === 'number' ? f : f(u))] as [number, number]);
 
@@ -49,7 +49,7 @@ export const SPECIES: Species[] = [
       R('#2c2827', '#191614', '#8a6034', 0.97, 0.02, { film: 560, gloss: 0.3, fringe: 0.55 }), // 5 flight
       R('#2c2827', '#191614', '#8e6a40', 0.97, 0.02, { film: 560, gloss: 0.3, fringe: 0.4 }),  // 6 tail
     ],
-    pick: (p, u, t, r) => p === 'tail' ? 6 : p === 'secondary' || p === 'primary' || p === 'tertial' ? 5 : p !== 'body' ? 4 : u < 0.2 + r * 0.03 ? 0 : t < 0.45 + r * 0.1 ? 1 : u < 0.55 + r * 0.1 ? 2 : 3,
+    pick: (p, u, t, r) => p === 'tail' ? 6 : p === 'secondary' || p === 'primary' || p === 'tertial' ? 5 : p === 'lesser' && u < 0.12 + r * 0.09 ? 1 : p !== 'body' ? 4 : u < 0.2 + r * 0.03 ? 0 : t < 0.45 + r * 0.1 ? 1 : u < 0.55 + r * 0.1 ? 2 : 3,
   },
   {
     id: 'owl', skin: hex('#a89f92'), name: 'Barn owl', note: 'Soft fringes, gold and grey pencilling', size: 0.105, soft: 0.9,
@@ -73,21 +73,21 @@ export const SPECIES: Species[] = [
   },
   {
     id: 'jay', skin: hex('#6b5a52'), name: 'Jay', note: 'Pink-brown body, blue barred coverts', size: 0.1, soft: 0.45,
-    shape: { ...perch, tall: scale(perch.tall, (u) => (u < 0.25 ? 1.12 : 1)), wide: scale(perch.wide, (u) => (u < 0.25 ? 1.1 : 1)), tailLen: 0.42, tailSpread: 0.065, wingTip: [-0.45, -0.19] },
+    shape: { ...perch, tall: scale(perch.tall, (u) => (u < 0.25 ? 1.12 : 1)), wide: scale(perch.wide, (u) => (u < 0.25 ? 1.1 : 1)), tailLen: 0.42, tailSpread: 0.065, wingTip: [-0.47, -0.185], wingChord: 0.105 },
     lid: hex('#3a302c'), tilt: 0.08, eye: hex('#7fa3c4'), eyeR: 0.0165, bill: hex('#26221f'), billLen: 0.088, billDeep: 0.025, billHook: 0.15, leg: hex('#9a7a62'),
     regions: [
       R('#8d8583', '#d9cfc9', '#2a2422', 0.72, 0.1, { shaft: 0.9 }),                           // 0 crown, streaked
-      R('#5a5250', '#75635a', '#7f6c63', 0.7, 0.2, {}),                                        // 1 back
-      R('#5f5755', '#7f6a61', '#8d776d', 0.7, 0.2, {}),                                        // 2 breast
+      R('#5a5250', '#6c5850', '#755f57', 0.7, 0.2, {}),                                        // 1 back
+      R('#5f5755', '#735d55', '#7f685f', 0.7, 0.2, {}),                                        // 2 breast
       R('#a8a2a0', '#d8d3ce', '#e2deda', 0.6, 0.2, {}),                                        // 3 rump and vent
       R('#1c1b1f', '#4f93d6', '#a9d2f2', 0.9, 0.1, { bars: 9, barDark: 1.0 }),                 // 4 blue coverts
       R('#3a3634', '#131214', '#2a282b', 0.9, 0.1, {}),                                        // 5 black flight
       R('#e9e5e0', '#d9d5d0', '#19181a', 0.62, 0.05, {}),                                      // 6 white-panelled secondaries
       R('#3a3535', '#141214', '#1b191b', 0.9, 0.1, { bars: 7, barDark: 0.25 }),                // 7 tail
       R('#2a2625', '#171415', '#171415', 0.8, 0.1, {}),                                        // 8 moustache
-      R('#574d49', '#785f54', '#83695e', 0.7, 0.2, {}),                                        // 9 shoulder
+      R('#574d49', '#6e574d', '#775f55', 0.7, 0.2, {}),                                        // 9 shoulder
     ],
-    pick: (p, u, t, r) => p === 'tail' ? 7 : p === 'primary' ? 5 : p === 'secondary' ? 6 : p === 'tertial' ? 5 : p === 'covert' ? (t > 0.28 ? 4 : 5) : p === 'lesser' ? 9
+    pick: (p, u, t, r) => p === 'tail' ? 7 : p === 'primary' ? 5 : p === 'secondary' ? 6 : p === 'tertial' ? 5 : p === 'covert' ? (t > 0.68 ? 4 : t > 0.5 ? 6 : 5) : p === 'lesser' ? (u > 0.2 ? 9 : 1)
       : u > 0.02 && u < 0.115 && t > 0.56 + r * 0.03 && t < 0.70 ? 8 : u < 0.12 && t < 0.26 + r * 0.06 ? 0 : u > 0.8 ? 3 : u < 0.19 && t > 0.70 ? 3 : t < 0.5 ? 1 : 2,
   },
   {
@@ -107,6 +107,6 @@ export const SPECIES: Species[] = [
       R('#8f2a1a', '#a51210', '#1f4c9c', 0.86, 0.1, {}),                                       // 4 red tail, blue tip
       R('#7a7f88', '#4f9ad8', '#6db4e8', 0.7, 0.2, {}),                                        // 5 pale blue rump
     ],
-    pick: (p, u, t, r) => p === 'tail' ? 4 : p === 'primary' || p === 'secondary' || p === 'tertial' ? 3 : p === 'covert' ? 2 : p === 'lesser' ? (u > 0.24 + r * 0.04 ? 2 : 0) : u > 0.8 ? 5 : u < 0.088 && t > 0.27 && t < 0.80 ? 1 : 0,
+    pick: (p, u, t, r) => p === 'tail' ? 4 : p === 'primary' || p === 'secondary' || p === 'tertial' ? 3 : p === 'covert' ? (u < 0.27 && t > 0.6 ? 0 : 2) : p === 'lesser' ? (u > 0.24 + r * 0.04 ? 2 : 0) : u > 0.8 ? 5 : u < 0.088 && t > 0.27 && t < 0.80 ? 1 : 0,
   },
 ];

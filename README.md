@@ -60,12 +60,12 @@ There are no runtime dependencies and no downloaded assets. Birds, branch, backg
 |---|---|---|---|
 | Starling, photograph [8] | 0.64 | 0.29 | 0.026 |
 | Starling, first version | 0.35 | 0.46 | 0.142 |
-| Starling, after rebuilding the feathers | 0.35 | 0.37 | 0.022 |
+| Starling, after rebuilding the feathers | 0.65 | 0.36 | 0.074 |
 | Jay, photograph [9] | 0.51 | 0.26 | 0.122 |
 | Jay, first version | 0.45 | 0.42 | 0.448 |
-| Jay, after rebuilding the feathers | 0.61 | 0.39 | 0.323 |
+| Jay, after rebuilding the feathers | 0.62 | 0.41 | 0.285 |
 
-Brightness and colour moved a long way. The starling is still less streaky than the photograph, and the jay is still brighter and more saturated. The two "after" rows were measured shortly before the final spot shapes and skin fix.
+The starling's streakiness now matches the photograph, though it is still brighter and a little more saturated. The jay is darker than it was, and still too bright and too saturated. Lighting differs between the photographs and the site, so brightness is only a rough guide.
 
 ### Tests
 
