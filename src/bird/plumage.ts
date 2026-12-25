@@ -4,7 +4,7 @@ import type { Species } from './species.ts';
 
 export const DOWN = 0, CONTOUR = 1, COVERT = 2, FLIGHT = 3, RECTRIX = 4;
 /** Fixed facts about each feather, in vec4s. Mirrored by `struct Feather` in common.wgsl. */
-export const FEATHER_FLOATS = 24;
+export const FEATHER_FLOATS = 20;
 /** Rise of every feather above the skin per unit of distance along the surface: the roof-tile pitch. */
 export const PITCH = 0.085;
 
@@ -13,29 +13,31 @@ export interface Plumage { data: Float32Array; near: Uint32Array; count: number;
 export function growPlumage(sp: Species, skin: Skin, want: number, seed = 7): Plumage {
   const rand = rng(seed), out: number[][] = [];
   const push = (s: number, u: number, v: number, kind: number, L: number, W: number, dir: number, region: number, o: { bias?: number; round?: number; asym?: number; barb?: number; down?: number; stiff?: number } = {}) => {
-    const tu = sample(skin.tan, s, u, v)[3], tv = sample(skin.side, s, u, v, 1)[0];
+    const tv = sample(skin.side, s, u, v, 1)[0], r0 = sample(skin.tan, s, u, v)[3];
+    let tu = Math.max(r0, 0.05);
+    if (s === BODY) for (let k = 0; k < 3; k++) { let sum = 0; for (let j = 0; j < 6; j++) sum += sample(skin.tan, s, Math.min(1, u + (j + 0.5) / 6 * L / tu), v)[3]; tu = Math.max(sum / 6, 0.05); }
     out.push([
       u, s === BODY ? v - Math.floor(v) : v, s, kind,
       L, W, dir, o.bias ?? 0,
       Math.max(tu, 0.05), Math.max(tv, 0.02), rand(), o.stiff ?? 1,
       o.round ?? 0.5, o.asym ?? 0, o.barb ?? 0.62, o.down ?? 0.4,
       region, skin.length[s], rand(), rand(),
-      0, 0, 0, 0,
     ]);
   };
   // ---- body: staggered rows, like tiles, with feather size following the tracts
   const size = curve([[0, 0.2], [0.05, 0.27], [0.13, 0.36], [0.24, 0.6], [0.4, 1], [0.65, 1.12], [0.85, 1.0], [0.95, 0.9]]);
   const lay = (k: number, dry: boolean) => {
     let n = 0, row = 0;
-    for (let u = 0.012; u < 0.93; row++) {
-      const z = size(u) * sp.size, gap = z * 0.27 * k, lu = Math.max(sample(skin.tan, BODY, u, 0.25)[3], 0.2);
+    for (let u = 0.002; u < 0.93; row++) {
+      const z = size(u) * sp.size, gap = z * 0.25 * k, lu = Math.max(sample(skin.tan, BODY, u, 0.25)[3], 0.2);
       let round = 0; for (let j = 0; j < 16; j++) round += sample(skin.side, BODY, u, (j + 0.5) / 16, 1)[0] / 16;
-      const m = Math.max(7, Math.round(round / (z * 0.36 * k)));
+      const m = Math.max(7, Math.round(round / (z * 0.34 * k)));
       n += m; if (dry) { u += gap / lu; continue; }
       for (let i = 0; i < m; i++) {
         const v = (i + (row & 1) * 0.5 + (rand() - 0.5) * 0.34) / m, t = 1 - Math.abs(1 - 2 * (v - Math.floor(v))), uu = u + (rand() - 0.5) * 0.55 * gap / lu;
+        const E = skin.head.eye, q0 = sample(skin.pos, BODY, uu, v), q1 = sample(skin.pos, BODY, uu + 0.55 * z / lu, v); if (Math.min(Math.hypot(q0[0] - E[0], q0[1] - E[1], Math.abs(q0[2]) - E[2]), Math.hypot(q1[0] - E[0], q1[1] - E[1], Math.abs(q1[2]) - E[2])) < sp.eyeR * 1.02) continue;
         const L = z * mix(0.88, 1.14, rand()) * mix(1, 1.18, smooth(0.6, 1, t) * smooth(0.35, 0.6, u)), region = sp.pick('body', u, t, rand());
-        push(BODY, uu, v, CONTOUR, L, L * mix(0.3, 0.36, rand()), (rand() - 0.5) * 0.24, region,
+        push(BODY, Math.max(0, uu), v, CONTOUR, L, L * mix(0.25, 0.31, rand()), (rand() - 0.5) * 0.24, region,
           { bias: (i & 1) * 0.0007 + rand() * 0.0004, round: mix(0.35, 0.75, rand()), barb: mix(0.6, 0.78, rand()), down: mix(0.4, 0.5, sp.soft), stiff: mix(1.15, 0.8, smooth(0.2, 0.7, u)) });
         if (rand() < 0.16) push(BODY, uu + 0.4 * gap / lu, v + 0.5 / m, DOWN, L * 0.62, L * 0.42, (rand() - 0.5) * 2, region, { bias: -0.004, barb: 1, down: 1, stiff: 0.5 });
       }

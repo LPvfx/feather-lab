@@ -36,7 +36,7 @@ const scale = (k: [number, number][], f: number | ((u: number) => number)) => k.
 export const SPECIES: Species[] = [
   {
     id: 'starling', name: 'Starling', note: 'Iridescent gloss with pale tips', shape: perch, size: 0.088, soft: 0.1,
-    eye: hex('#1a0f0a'), eyeR: 0.0125, bill: hex('#3a3228'), billLen: 0.125, billDeep: 0.021, billHook: 0.0, leg: hex('#a4543a'),
+    eye: hex('#1a0f0a'), eyeR: 0.0125, bill: hex('#3a3228'), billLen: 0.125, billDeep: 0.021, billHook: 0.0, leg: hex('#7d4a3a'),
     regions: [
       R('#3c3a3e', '#0b0a0e', '#cdb489', 0.93, 0.03, { film: 545, gloss: 1.0, spot: 0.55 }),   // 0 head: violet to green
       R('#45434a', '#0a0a0d', '#c9a877', 0.90, 0.03, { film: 610, gloss: 1.0, spot: 0.8 }),    // 1 back: green

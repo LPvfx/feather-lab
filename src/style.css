@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #39422f; color: #f3efe6; font: 400 15px/1.45 system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; opacity: 0; transition: opacity .5s; }
+.ready #view { opacity: 1; }
+#debug { position: absolute; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); margin: 0; padding: 7px 10px; font: 12px/1.5 ui-monospace, monospace; background: #000a; border-radius: 6px; pointer-events: none; white-space: pre; }
+#sorry { position: absolute; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; } #sorry[hidden], #debug[hidden] { display: none; } #sorry p { max-width: 34ch; margin: 0 auto 10px; } #why { opacity: .7; font-size: 13px; }

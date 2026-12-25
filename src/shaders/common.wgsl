@@ -55,7 +55,7 @@ fn featherAt(f: Feather, q: Pose, s: f32, x: f32) -> Vert {
   let dist: f32 = s * L; let across: f32 = x * W;
   let u: f32 = f.a.x + c * dist / f.c.x; let v: f32 = f.a.y + k * dist / f.c.y;
   let S: Skin = skin(i32(f.a.z), u, v);
-  let B0: vec3f = cross(S.n, S.t) * select(1.0, -1.0, dot(cross(S.n, S.t), skinSide(f, u, v)) < 0.0);
+  let B0: vec3f = cross(S.n, S.t) * select(1.0, -1.0, f.a.z > 1.5 && f.a.z < 2.5);
   let end: f32 = ang + bendIn; let ce: f32 = cos(end); let ke: f32 = sin(end);
   let T: vec3f = S.t * ce + B0 * ke; let B: vec3f = B0 * ce - S.t * ke;
   let along: f32 = max((u - f.a.x) * f.c.x - k * across, 0.0);
@@ -79,7 +79,7 @@ fn gustAt(p: vec3f) -> f32 { // a front that crosses the body, steep in front wi
 fn stepPose(f: Feather, q0: Pose, goal: vec4f, under: vec2f, over: vec2f, sideYaw: vec2f) -> Pose {
   var q: Pose = q0; let dt: f32 = F.fwd.w; let t: f32 = F.cam.w; let seed: f32 = f.c.z;
   let S: Skin = skin(i32(f.a.z), f.a.x + f.b.x * 0.55 / f.c.x, f.a.y); let p: vec3f = S.p;
-  let B: vec3f = cross(S.n, S.t) * select(1.0, -1.0, dot(cross(S.n, S.t), skinSide(f, f.a.x, f.a.y)) < 0.0);
+  let B: vec3f = cross(S.n, S.t) * select(1.0, -1.0, f.a.z > 1.5 && f.a.z < 2.5);
   let light: f32 = 1.0 / f.c.w; let body: f32 = select(1.0, 0.5, f.a.w > 2.5);
   // breeze: slow swells moving with the wind, plus a flutter that differs from feather to feather
   let w: f32 = F.wind.w; let along: f32 = dot(p, F.wind.xyz);
@@ -134,7 +134,7 @@ fn vane(s: f32, x: f32, L: f32, W: f32, f: Feather, open: f32, px: f32) -> Vane 
   let fw: f32 = px * N / L * (1.0 + 1.0 / tanA) * 0.75; let detail: f32 = 1.0 - smoothstep(0.22, 0.75, fw);
   let id: f32 = floor(phase); let hs: f32 = h21(vec2f(id + side * 311.0, seed * 713.0));
   // barb tips end at slightly different lengths, more so on soft plumage
-  let ragged: f32 = (hs - 0.62) * mix(0.10, 0.34, soft) * mix(1.0, 0.25, long) * detail;
+  let ragged: f32 = (hs - 0.70) * mix(0.30, 0.55, soft) * mix(1.0, 0.18, long) * mix(0.35, 1.0, detail);
   let e1: f32 = (1.0 + ragged - rad) * w * W; var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, e1);
   // splits: the vane parts between two barbs and the gap widens to the edge
   let M: f32 = mix(7.0, 13.0, long); let cell: f32 = q * M + seed * 7.0; let ci: f32 = floor(cell); let hc: f32 = h21(vec2f(ci + side * 57.0, seed * 331.0));
@@ -156,7 +156,7 @@ fn vane(s: f32, x: f32, L: f32, W: f32, f: Feather, open: f32, px: f32) -> Vane 
 // ---- colour
 fn film(nm: f32, c: f32) -> vec3f { // light reflected by a keratin film (n = 1.55), sampled at three wavelengths
   let ct: f32 = sqrt(1.0 - (1.0 - c * c) / 2.4025); let path: f32 = 2.0 * 1.55 * nm * ct;
-  let a: vec3f = vec3f(sin(PI * path / 610.0), sin(PI * path / 545.0), sin(PI * path / 455.0)); return a * a;
+  let a: vec3f = vec3f(sin(PI * path / 610.0), sin(PI * path / 545.0), sin(PI * path / 455.0)); let r: vec3f = a * a; return mix(vec3f(dot(r, vec3f(0.3333))), r, 0.72);
 }
 fn pattern(f: Feather, v: Vane, s: f32, x: f32, L: f32, W: f32, px: f32, r0: vec4f, r1: vec4f, r2: vec4f, r3: vec4f) -> vec3f {
   let seed: f32 = f.c.z; let across: f32 = mix(s, v.q, 0.35); let fine: f32 = 1.0 - smoothstep(0.15, 0.6, px / (0.045 * L));
@@ -168,5 +168,34 @@ fn pattern(f: Feather, v: Vane, s: f32, x: f32, L: f32, W: f32, px: f32, r0: vec
   let drop: f32 = smoothstep(0.0, 0.10, (s - r2.w + 0.05) * 1.5 + 0.10 - abs(x) * 0.30); let tipM: f32 = max(mix(tip, tip * drop, step(0.05, r3.w)), edge * smoothstep(start, start + 0.25, s));
   c = mix(c, r2.xyz, tipM);
   let wave: f32 = sin((across * 26.0 + noise2(vec2f(x * 3.0 + seed * 30.0, s * 9.0)) * 4.2) * 2.4); let verm: f32 = smoothstep(0.05, 0.6, wave) * r3.z * smoothstep(start, start + 0.2, s); c = c * (1.0 - 0.5 * mix(0.4, verm, fine * step(0.01, r3.z)) * step(0.01, r3.z));
+  return c;
+}
+
+fn tone(c: vec3f) -> vec3f { let x: vec3f = c * 0.92; let y: vec3f = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); return pow(clamp(y, vec3f(0.0), vec3f(1.0)), vec3f(0.4545)); }
+fn skyLight(d: vec3f) -> vec3f { return mix(F.ground.xyz, F.sky.xyz, smoothstep(-0.7, 0.8, d.y)); }
+/** Light on a vane: barbs scatter like fibres (after Marschner, and Padron-Griffe's surface model), barbules add the coloured film. */
+fn shade(p: vec3f, n0: vec3f, t0: vec3f, f: Feather, v: Vane, s: f32, x: f32, alb: vec3f, r4: vec4f, sh: f32, lift: f32) -> vec3f {
+  let V: vec3f = normalize(F.cam.xyz - p); let face: f32 = select(-1.0, 1.0, dot(n0, V) > 0.0); let N0: vec3f = normalize(n0) * face; let T: vec3f = normalize(t0); let L: vec3f = F.sun.xyz;
+  let B: vec3f = normalize(cross(N0, T)) * face * select(1.0, -1.0, f.a.z > 1.5 && f.a.z < 2.5); let side: f32 = select(-1.0, 1.0, x > 0.0); let A: f32 = f.d.z * (1.0 - 0.45 * s);
+  let Tb: vec3f = normalize(T * cos(A) + B * side * sin(A)); let up: vec3f = cross(Tb, N0);
+  let wild: f32 = (h21(vec2f(floor(v.phase) + side * 311.0, f.c.z * 713.0)) - 0.5) * v.detail;
+  let N: vec3f = normalize(N0 + up * (v.groove * 0.42 * v.detail + wild * 0.22 + (noise2(vec2f(v.q * 15.0 + f.c.z * 90.0, side * 4.0 + v.rad)) - 0.5) * 0.55) + B * x * 0.28 + T * 0.04 * wild);
+  let H: vec3f = normalize(L + V); let nl: f32 = dot(N, L); let wrap: f32 = clamp((nl + 0.22) / 1.22, 0.0, 1.0); let thin: f32 = clamp(-nl * 0.55, 0.0, 1.0);
+  // feathers above hide the base of this one; lifting them lets light in
+  let cover: f32 = mix(mix(0.30, 1.0, smoothstep(0.18, 0.80, s)), 1.0, smoothstep(0.0, 0.8, lift) * 0.6);
+  let ao: f32 = cover * mix(1.0, 0.80, v.groove * v.groove * v.detail);
+  let clump: f32 = noise2(vec2f(v.q * mix(15.0, 34.0, step(2.5, f.a.w)) + f.c.z * 90.0, side * 4.0 + v.rad * 1.3)) - 0.5;
+  let hue: f32 = 1.0 + (f.e.z - 0.5) * 0.22; let a: vec3f = alb * hue * (1.0 + wild * 0.24 + clump * 0.42);
+  var c: vec3f = a * (F.sunCol.xyz * (wrap * sh + thin * 0.5 * (0.4 + 0.6 * sh)) + skyLight(N) * ao);
+  let th: f32 = dot(Tb, H); let fib: f32 = pow(max(1.0 - th * th, 0.0), 36.0) * clamp(nl + 0.15, 0.0, 1.0);
+  let nv: f32 = max(dot(N, V), 0.0); let rim: f32 = pow(1.0 - nv, 4.0);
+  c = c + F.sunCol.xyz * fib * sh * mix(0.05, 0.022, F.misc.z) * (0.4 + a * 2.2) * (1.0 - 0.7 * v.fluff) + skyLight(reflect(-V, N)) * rim * 0.07 * ao;
+  if (r4.x > 1.0) {
+    let nm: f32 = r4.x * (1.0 + (f.e.w - 0.5) * 0.10 + wild * 0.10 + (s - 0.7) * 0.10);
+    let m: f32 = r4.y * (1.0 - v.fluff) * smoothstep(0.30, 0.55, s) * (1.0 - smoothstep(0.04, 0.25, max(max(alb.x, alb.y), alb.z)));
+    let nh: f32 = max(dot(N, H), 0.0); let lobe: f32 = pow(nh, 26.0) * 0.85 + pow(nh, 5.0) * 0.16;
+    c = c + film(nm, max(dot(V, H), 0.0)) * F.sunCol.xyz * lobe * clamp(nl * 3.0, 0.0, 1.0) * sh * m * 0.34 + film(nm, nv) * skyLight(reflect(-V, N)) * m * 0.17 * ao * (0.35 + 0.65 * nv);
+  }
+  let sf: f32 = v.shaft * (0.4 + 0.6 * smoothstep(0.1, 0.5, s)); c = mix(c, (a * 0.75 + 0.05) * (F.sunCol.xyz * clamp(nl, 0.0, 1.0) * sh + skyLight(N) * ao) * 1.15, sf * 0.8);
   return c;
 }

@@ -2,6 +2,9 @@
 import { buildSkin } from '../src/bird/shape.ts';
 import { SPECIES } from '../src/bird/species.ts';
 import { FEATHER_FLOATS, growPlumage, restPoint, DOWN } from '../src/bird/plumage.ts';
+import { readFileSync } from 'node:fs';
+const fields = /struct Feather \{([^}]*)\}/.exec(readFileSync('src/shaders/common.wgsl', 'utf8'))![1].split('vec4f').length - 1;
+if (fields * 4 !== FEATHER_FLOATS) { console.error(`shader reads ${fields * 4} floats per feather, code writes ${FEATHER_FLOATS}`); process.exit(1); }
 for (const sp of SPECIES) {
   const skin = buildSkin(sp.shape), t = performance.now(), p = growPlumage(sp, skin, 3600), ms = performance.now() - t;
   const cells = new Map<string, [number, number][]>();

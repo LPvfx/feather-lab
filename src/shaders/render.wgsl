@@ -1,0 +1,76 @@
+@group(0) @binding(0) var<uniform> F: Frame;
+@group(0) @binding(1) var skinT: texture_2d<f32>;
+@group(0) @binding(2) var<storage, read> feathers: array<Feather>;
+@group(0) @binding(3) var<storage, read> poses: array<Pose>;
+@group(0) @binding(4) var<uniform> regions: array<vec4f, 80>;
+@group(1) @binding(0) var shadowT: texture_depth_2d;
+@group(1) @binding(1) var shadowS: sampler_comparison;
+fn skinAt(x: i32, y: i32) -> vec4f { return textureLoad(skinT, vec2i(x, y), 0); }
+
+struct FO { @builtin(position) pos: vec4f, @location(0) sx: vec2f, @location(1) p: vec3f, @location(2) n: vec3f, @location(3) t: vec3f, @location(4) size: vec2f, @location(5) st: vec2f, @location(6) @interpolate(flat) id: u32 }
+fn featherVert(i: u32, sx: vec2f) -> FO {
+  let f = feathers[i]; let q = poses[i]; let v = featherAt(f, q, sx.x, sx.y); var o: FO;
+  let g = q.b.w; o.p = v.p; o.n = v.n; o.t = v.t; o.sx = sx; o.id = i; o.st = vec2f(q.b.x, q.a.x);
+  o.size = vec2f(f.b.x * q.g.x * (0.12 + 0.88 * g), f.b.y * mix(1.0, q.g.x, 0.5) * (0.25 + 0.75 * g)); return o;
+}
+@vertex fn featherVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = featherVert(i, sx); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
+@vertex fn featherShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = featherVert(i, sx); o.pos = F.svp * vec4f(o.p, 1.0); return o; }
+@fragment fn featherShadowFS(o: FO) { let f = feathers[o.id]; if (abs(o.sx.y) > halfWidth(o.sx.x, f.a.w, f.d.x) * 0.96 || (f.a.w < 0.5)) { discard; } }
+
+fn shadow(p: vec3f, n: vec3f) -> f32 {
+  let q = F.svp * vec4f(p + n * 0.0016 + F.sun.xyz * 0.0035, 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; let e = 1.1 / F.res.z; var s = 0.0;
+  for (var i = 0; i < 4; i++) { let k = vec2f(f32(i & 1) - 0.5, f32(i >> 1) - 0.5); s += textureSampleCompareLevel(shadowT, shadowS, uv + k * e * 1.6, q.z); }
+  return s * 0.25;
+}
+@fragment fn featherFS(o: FO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
+  let f = feathers[o.id]; let r = u32(f.e.x) * 5u;
+  let g1 = vec2f(dpdx(o.sx.x), dpdy(o.sx.x)) * o.size.x; let g2 = vec2f(dpdx(o.sx.y), dpdy(o.sx.y)) * o.size.y;
+  let px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6);
+  let v = vane(o.sx.x, o.sx.y, o.size.x, o.size.y, f, o.st.x, px);
+  if (v.cover < 0.04) { discard; }
+  let alb = pattern(f, v, o.sx.x, o.sx.y, o.size.x, o.size.y, px, regions[r], regions[r + 1u], regions[r + 2u], regions[r + 3u]);
+  let c = shade(o.p, o.n, o.t, f, v, o.sx.x, o.sx.y, alb, regions[r + 4u], shadow(o.p, normalize(o.n)), o.st.y);
+  return vec4f(tone(c), v.cover);
+}
+
+// ---- dark down on the skin itself, seen only where feathers part
+struct SO { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f }
+fn skinVert(i: u32) -> SO { let s = i32(i / 3136u); let k = i % 3136u; let u = f32(k % 64u) / 63.0; let v = f32(k / 64u) / 48.0; let S = skin(s, u, select(v, min(v, 0.9999), s == 0)); var o: SO;
+  o.n = S.n; o.p = S.p - S.n * select(0.0015, 0.004, s > 0); o.uv = vec2f(u, v); o.c = vec4f(regions[0].xyz * 0.35 + 0.02, 0.0); return o; }
+@vertex fn skinVS(@builtin(vertex_index) i: u32) -> SO { var o = skinVert(i); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
+@vertex fn skinShadowVS(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { let o = skinVert(i); return F.svp * vec4f(o.p - o.n * 0.004, 1.0); }
+@fragment fn skinFS(o: SO) -> @location(0) vec4f { let n = normalize(o.n); let z = noise2(o.uv * vec2f(260.0, 420.0)) * 0.6 + noise2(o.uv * vec2f(90.0, 900.0)) * 0.6;
+  let l = clamp(dot(n, F.sun.xyz) * 0.6 + 0.3, 0.0, 1.0) * shadow(o.p, n); return vec4f(tone(o.c.xyz * (0.4 + z) * (F.sunCol.xyz * l + skyLight(n) * 0.45)), 1.0); }
+
+// ---- eye, bill, legs, branch
+@vertex fn solidVS(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f) -> SO { var o: SO; o.p = p; o.n = n; o.c = c; o.uv = uv; o.pos = F.vp * vec4f(p, 1.0); return o; }
+@vertex fn solidShadowVS(@location(0) p: vec3f) -> @builtin(position) vec4f { return F.svp * vec4f(p, 1.0); }
+@fragment fn solidFS(o: SO) -> @location(0) vec4f {
+  var n = normalize(o.n); let V = normalize(F.cam.xyz - o.p); var a = o.c.xyz; let m = o.c.w; var gloss = 0.25; var pw = 40.0; var ao = 1.0;
+  if (m > 2.5) { // bark with ridges and lichen
+    let q = o.uv * vec2f(9.0, 26.0); let r = noise2(q * vec2f(1.0, 0.55)) + 0.5 * noise2(q * 3.1) + 0.25 * noise2(q * 8.0); let e = 0.06; let rx = noise2((q + vec2f(e, 0.0)) * vec2f(1.0, 0.55)) + 0.5 * noise2((q + vec2f(e, 0.0)) * 3.1); let r0 = noise2(q * vec2f(1.0, 0.55)) + 0.5 * noise2(q * 3.1);
+    n = normalize(n + normalize(cross(n, vec3f(0.3, 0.05, 1.0))) * (rx - r0) * 3.2); a = a * (0.35 + 0.65 * r); let li = smoothstep(0.62, 0.72, noise2(o.uv * vec2f(5.0, 13.0) + 7.0) + 0.16 * noise2(q * 5.0) - 0.05 + 0.10 * n.y); a = mix(a, vec3f(0.15, 0.19, 0.12) * (0.5 + 0.6 * r), li * 0.75); gloss = 0.03; ao = 0.45 + 0.4 * r;
+  } else if (m > 1.5) { gloss = 1.6; pw = 420.0; let d = o.uv.x; let pupil = smoothstep(0.80, 0.84, d); a = mix(a * (0.55 + 0.7 * smoothstep(0.55, 0.8, d)) * smoothstep(0.28, 0.42, d), vec3f(0.002), pupil); }
+  else { let ring = noise2(o.uv * vec2f(30.0, 60.0)); a = a * (0.85 + 0.3 * ring); }
+  let L = F.sun.xyz; let H = normalize(L + V); let sh = shadow(o.p, n); let nl = clamp(dot(n, L), 0.0, 1.0); let fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * fr * min(gloss * 1.5, 1.0);
+  return vec4f(tone(c), 1.0);
+}
+
+// ---- far: a wood out of focus.  near: a few leaves too close to focus on
+struct BO { @builtin(position) pos: vec4f, @location(0) d: vec2f, @location(1) @interpolate(flat) k: f32 }
+@vertex fn backVS(@builtin(vertex_index) i: u32) -> BO { var o: BO; let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0; o.pos = vec4f(p, 1.0, 1.0); o.d = p; return o; }
+@fragment fn backFS(o: BO) -> @location(0) vec4f {
+  let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w); let az = atan2(d.x, d.z); let el = d.y;
+  let m = noise2(vec2f(az * 2.2 + 3.0, el * 2.6)) * 0.6 + noise2(vec2f(az * 4.7, el * 5.0 + 9.0)) * 0.4;
+  var c = mix(F.ground.xyz * 0.85, F.sky.xyz * 0.62, smoothstep(-0.55, 0.55, el + (m - 0.5) * 0.7)); c = c * (0.62 + 0.62 * m);
+  for (var i = 0; i < 9; i++) { let h = f32(i); let a = (h11(h * 3.1 + 2.0) - 0.5) * 6.28; let q = vec2f(az - a - 6.2832 * round((az - a) / 6.2832), el - (h11(h * 7.7) * 0.9 - 0.25)); let r = 0.07 + 0.10 * h11(h * 5.3); let l = length(q) / r; c += F.sunCol.xyz * vec3f(0.95, 0.9, 0.6) * (1.0 - smoothstep(0.80, 1.05, l)) * (0.6 + 0.4 * l) * 0.05 * (0.4 + h11(h * 9.1)); }
+  let g = h21(floor(o.pos.xy)) - 0.5; let v = 1.0 - 0.22 * dot(o.d, o.d); return vec4f(tone(c * v) + g / 255.0, 1.0);
+}
+@vertex fn leafVS(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> BO {
+  let q = vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0; let h = f32(k); var o: BO; o.d = q; o.k = h;
+  let sway = sin(F.cam.w * (0.7 + 0.2 * h) + h * 2.0) * 0.02 * (0.4 + F.wind.w) + gustAt(vec3f(0.0)) * 0.05; let a = 0.9 + h * 1.3 + sway * 2.0; let c = cos(a); let s = sin(a);
+  let at = vec3f(array<f32, 4>(0.42, 0.62, -0.62, -0.80)[k], array<f32, 4>(-0.56, -0.36, 0.52, 0.34)[k], array<f32, 4>(1.35, 1.15, 1.2, 1.4)[k]); let size = vec2f(0.24, 0.085) * (0.9 + 0.2 * h11(h * 3.0)); let e = vec2f(q.x * size.x, q.y * size.y) * 1.5; let w = vec2f(c * e.x - s * e.y, s * e.x + c * e.y);
+  o.pos = F.vp * vec4f(at + F.right.xyz * (w.x + sway) + F.up.xyz * w.y, 1.0); return o;
+}
+@fragment fn leafFS(o: BO) -> @location(0) vec4f { let w = 1.0 - pow(abs(o.d.x), 2.2); let a = smoothstep(1.0, 0.25, length(vec2f(o.d.x, o.d.y / max(w, 0.15)))) * 0.80; let c = tone(mix(vec3f(0.05, 0.09, 0.025), vec3f(0.22, 0.30, 0.07), 0.5 + 0.5 * o.d.y) * (F.sunCol.xyz * 0.45 + F.sky.xyz * 0.4)); return vec4f(c * a, a); }
