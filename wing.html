@@ -6,9 +6,12 @@
 <title>Barn owl wing - Feather Lab</title>
 <meta name="description" content="A barn owl's wing, feather by feather, folding from one wrist joint.">
 <meta name="theme-color" content="#3c3f40"><link rel="icon" href="/icon.png" type="image/png">
-<style>html, body { background: #3c3f40 } #ctl { touch-action: none; padding: 10px 0; position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(340px, calc(100vw - 48px)); color: #f3efe6 } #ctl label { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; font-size: 14px } #ctl label span:last-child { text-align: right } #ctl input { pointer-events: none } #say2 { margin: 0; text-align: center; font-size: 12px; color: #f3efe6b0 }</style>
+<style>html, body { background: #3c3f40 } #ctl { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100vw - 28px)); color: #f3efe6 }
+#bar { touch-action: none; display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; font-size: 14px; padding: 4px 0; cursor: pointer } #bar input { pointer-events: none } #bar span:last-child { text-align: right }
+#say2 { margin: 0 0 8px; text-align: center; font-size: 12px; line-height: 1.4; min-height: 17px; color: #f3efe6c8 } #ms { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px } #ctl button { min-height: 44px; padding: 4px 2px; border: 0; border-radius: 9px; background: #f3efe61c; font-size: 12px; line-height: 1.2 } #ctl button[aria-pressed=true] { background: #f3efe6; color: #26292a } #red { width: 100%; margin-top: 5px } #ctl #red[aria-pressed=true] { background: #b3261e; color: #fff }</style>
 </head>
-<body><canvas id="view" role="img" aria-label="A barn owl wing seen from above"></canvas><div id="ctl"><label><span>Spread</span><input id="fold" type="range" min="0" max="1" step="0.001" aria-label="Fold the wing"><span>Folded</span></label><p id="say2"></p></div>
+<body><canvas id="view" role="img" aria-label="A barn owl wing seen from above"></canvas><div id="ctl"><p id="say2" role="status"></p><div id="bar"><span>Spread</span><input id="fold" type="range" min="0" max="1" step="0.001" aria-label="Fold the wing"><span>Folded</span></div>
+<div id="ms" role="group" aria-label="How feathers are kept apart"><button type="button" data-m="none">Nothing</button><button type="button" data-m="layers">Layers</button><button type="button" data-m="pushout">Push-out</button><button type="button" data-m="contact">Contact</button><button type="button" data-m="both">Combined</button></div><button type="button" id="red">Show crossing feathers in red</button></div>
 <div id="sorry" hidden><p>This page needs WebGPU. Try a current version of Safari, Chrome or Edge.</p><p id="why"></p></div>
 <script type="module" src="/src/owl/wingpage.ts"></script></body>
 </html>

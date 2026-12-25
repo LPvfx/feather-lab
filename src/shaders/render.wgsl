@@ -88,3 +88,22 @@ fn plumeAt(i: u32, at: vec2f, pad: f32) -> FO { let f = feathers[i]; let sx = ve
   let alb = plumeColour(k, v, o.sx.x, ax, side, L, f.c.z, px); return vec4f(tone(plumeShade(o.p, o.n, o.t, side * hand, f.d.z, v, o.sx.x, alb, shadow(o.p, normalize(o.n)), o.st.y)), v.cover);
 }
 @fragment fn sheetFS(o: BO) -> @location(0) vec4f { let g = h21(floor(o.pos.xy)) - 0.5; return vec4f(vec3f(0.235, 0.245, 0.25) * (1.0 - 0.16 * dot(o.d, o.d)) + g / 255.0, 1.0); }
+
+// ---- feathers on the rig: height and roll given at eight stations along the shaft (src/owl/resolve.ts)
+//   feather a: root x, y, angle, kind   b: length, half width, seed, barb angle   c, d: height   e: sweep, down, lift of the whole, -     pose a, b: roll
+fn eight(a: vec4f, b: vec4f, s: f32) -> vec2f { let g = clamp(s, 0.0, 1.0) * 7.0; let i = i32(min(floor(g), 6.0)); let t = g - f32(i); var v = array<f32, 8>(a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w);
+  let p1 = v[i]; let p2 = v[i + 1]; let m1 = select((p2 - v[max(i - 1, 0)]) * 0.5, p2 - p1, i == 0); let m2 = select((v[min(i + 2, 7)] - p1) * 0.5, p2 - p1, i == 6); let t2 = t * t; let t3 = t2 * t;
+  return vec2f((2.0 * t3 - 3.0 * t2 + 1.0) * p1 + (t3 - 2.0 * t2 + t) * m1 + (3.0 * t2 - 2.0 * t3) * p2 + (t3 - t2) * m2, ((6.0 * t2 - 6.0 * t) * (p1 - p2) + (3.0 * t2 - 4.0 * t + 1.0) * m1 + (3.0 * t2 - 2.0 * t) * m2) * 7.0); }
+fn quillAt(i: u32, at: vec2f, pad: f32) -> FO {
+  let f = feathers[i]; let q = poses[i]; let k = kindRow(u32(f.a.w)); let s = at.x - sin(at.x * 6.28318) * 0.115; let L = f.b.x; let side = select(-1.0, 1.0, at.y > 0.0); let x = at.y * (vaneWidth(k, s, side) + pad * L);
+  let a = f.a.z + f.e.x * s; let am = f.a.z + f.e.x * s * 0.5; let T0 = vec3f(-sin(a), -cos(a), 0.0); let B0 = vec3f(cos(a), -sin(a), 0.0); let h = eight(f.c, f.d, s); let r = eight(q.a, q.b, s); var o: FO;
+  o.p = vec3f(f.a.x - sin(am) * s * L, f.a.y - cos(am) * s * L, h.x + r.x * x) + B0 * x; o.t = normalize(T0 * L + vec3f(0.0, 0.0, h.y + r.y * x)); let b = normalize(B0 + vec3f(0.0, 0.0, r.x)); o.n = normalize(cross(b, o.t)) ; o.n = o.n * sign(o.n.z + 1e-4);
+  o.sx = vec2f(s, x / f.b.y); o.size = vec2f(L, f.b.y); o.st = vec2f(f.e.z, 0.0); o.id = i; return o; }
+@vertex fn quillVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = quillAt(i, sx, 0.012); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
+@vertex fn quillShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f { return F.svp * vec4f(quillAt(i, vec2f(sx.x, sx.y * 0.93), 0.0).p, 1.0); }
+@fragment fn quillFS(o: FO) -> @location(0) vec4f {
+  let f = feathers[o.id]; let k = kindRow(u32(f.a.w)); let L = o.size.x; let xw = o.sx.y * o.size.y; let g1 = vec2f(dpdx(o.sx.x), dpdy(o.sx.x)) * L; let g2 = vec2f(dpdx(xw), dpdy(xw)); let px = max(sqrt(max(dot(g1, g1), dot(g2, g2))), 1e-6);
+  let side = select(-1.0, 1.0, xw > 0.0); let ax = abs(xw); let v = plume(k, o.sx.x, ax, side, L, f.b.w, f.e.y, f.b.z, o.st.x, px); if (v.cover < 0.04) { discard; }
+  var alb = plumeColour(k, v, o.sx.x, ax, side, L, f.b.z, px); if (F.res.w > 0.5) { alb = mix(alb, vec3f(0.75, 0.02, 0.02), f.e.w); }
+  return vec4f(tone(plumeShade(o.p, o.n, o.t, side, f.b.w, v, o.sx.x, alb, shadow(o.p, normalize(o.n)), 0.0)), v.cover);
+}

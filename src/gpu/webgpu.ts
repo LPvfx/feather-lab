@@ -5,7 +5,7 @@ import renderSrc from '../shaders/render.wgsl?raw';
 import { FRAME_WORDS, F, POSE_FLOATS, SOLID_FLOATS, skinIndex, strip, type Engine } from './frame';
 import { FEATHER_FLOATS } from '../bird/plumage';
 
-export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; seg: number; shadow: number; sheet?: boolean }): Promise<Engine> {
+export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; seg: number; shadow: number; sheet?: boolean; quills?: boolean }): Promise<Engine> {
   if (!navigator.gpu) throw new Error('not available');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (!adapter) throw new Error('no adapter');
   const timing = adapter.features.has('timestamp-query') && !/apple/i.test(adapter.info.vendor); // iPhone reports nonsense across passes
@@ -44,8 +44,8 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
   device.pushErrorScope('validation');
   const [pSim, pFeather, pSkin, pSolid, pBack, pLeaf, sFeather, sSkin, sSolid] = await Promise.all([
     device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [simBGL] }), compute: { module: sm, entryPoint: 'main' } }),
-    main(o.sheet ? 'plumeVS' : 'featherVS', o.sheet ? 'plumeFS' : 'featherFS', { buf: v2, a2c: true }), main('skinVS', 'skinFS'), main('solidVS', 'solidFS', { buf: vs }), main('backVS', o.sheet ? 'sheetFS' : 'backFS', { far: true }), main('leafVS', 'leafFS', { depth: false, blend: true, strip: true }),
-    shad(o.sheet ? 'plumeShadowVS' : 'featherShadowVS', null, v2), shad('skinShadowVS', null), shad('solidShadowVS', null, { ...vs, attributes: [(vs.attributes as GPUVertexAttribute[])[0]] })]);
+    main(o.quills ? 'quillVS' : o.sheet ? 'plumeVS' : 'featherVS', o.quills ? 'quillFS' : o.sheet ? 'plumeFS' : 'featherFS', { buf: v2, a2c: true }), main('skinVS', 'skinFS'), main('solidVS', 'solidFS', { buf: vs }), main('backVS', o.sheet ? 'sheetFS' : 'backFS', { far: true }), main('leafVS', 'leafFS', { depth: false, blend: true, strip: true }),
+    shad(o.quills ? 'quillShadowVS' : o.sheet ? 'plumeShadowVS' : 'featherShadowVS', null, v2), shad('skinShadowVS', null), shad('solidShadowVS', null, { ...vs, attributes: [(vs.attributes as GPUVertexAttribute[])[0]] })]);
   const err = await device.popErrorScope(); if (err) { device.destroy(); throw new Error(err.message); }
   const B = (buffer: GPUBuffer, size?: number) => ({ buffer, size });
   const bg = (layout: GPUBindGroupLayout, r: GPUBindingResource[]) => device.createBindGroup({ layout, entries: r.map((resource, binding) => ({ binding, resource })) });
@@ -62,6 +62,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, o: { max: number; 
       const p = new Float32Array(count * POSE_FLOATS); for (let i = 0; i < count; i++) { p[i * 12 + 7] = grown; p[i * 12 + 8] = g[i * 4]; p[i * 12 + 9] = g[i * 4 + 1]; p[i * 12 + 10] = g[i * 4 + 2]; }
       for (const q of poses) device.queue.writeBuffer(q, 0, p);
     },
+    setQuills(f, p, n) { count = Math.min(n, MAX); device.queue.writeBuffer(feathers, 0, f as BufferSource, 0, count * FEATHER_FLOATS); for (const q of poses) device.queue.writeBuffer(q, 0, p as BufferSource, 0, count * POSE_FLOATS); },
     setGoals(g, a, b) { if (b > a) device.queue.writeBuffer(goals, a * 16, g as BufferSource, a * 4, (b - a) * 4); },
     setSkin(t) { device.queue.writeTexture({ texture: skinT }, t as BufferSource, { bytesPerRow: 1024 }, [64, 588]); },
     setRegions(r) { device.queue.writeBuffer(regions, 0, r as BufferSource); },

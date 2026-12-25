@@ -10,6 +10,8 @@ export interface Engine {
   resize(w: number, h: number): void;
   /** New feathers. Growth starts at `grown` (0 bare, 1 full). */
   setBird(b: BirdData, goals: Float32Array, grown: number): void;
+  /** Feathers already shaped on the CPU: eight heights and eight rolls each. */
+  setQuills?(feathers: Float32Array, poses: Float32Array, count: number): void;
   setGoals(g: Float32Array, from: number, to: number): void;
   setSkin(t: Float32Array): void;
   setRegions(r: Float32Array): void;
