@@ -30,7 +30,7 @@ export function buildSkin(sh: Shape): Skin {
   const c = (u: number): V3 => [lx(u), ly(u), 0];
   const dir = (u: number) => norm(sub(c(Math.min(1, u + 0.012)), c(Math.max(0, u - 0.012))));
   // The head is held level and the neck turns gradually, so the skin never folds under the chin.
-  const up = (u: number): V3 => { const d = dir(u), k = smooth(0.02, 0.42, u), q: V3 = d[0] < 0 ? [d[1], -d[0], 0] : [-d[1], d[0], 0]; return norm([q[0] * k, mix(1, q[1], k), 0]); };
+  const up = (u: number): V3 => { const d = dir(u), k = smooth(0.02, 0.50, u), q: V3 = d[0] < 0 ? [d[1], -d[0], 0] : [-d[1], d[0], 0]; return norm([q[0] * k, mix(1, q[1], k), 0]); };
   const body = (u: number, v: number): V3 => {
     const a = v * Math.PI * 2, o = up(u), t = tl(u), w = wd(u);
     // slightly egg-shaped section: fuller below than above
@@ -65,6 +65,7 @@ export function buildSkin(sh: Shape): Skin {
   };
   const fns = [body, wing(1), wing(-1), tail], n = NU * NV * SURFS;
   const pos = new Float32Array(n * 4), nrm = new Float32Array(n * 4), tan = new Float32Array(n * 4), side = new Float32Array(n), length: number[] = [];
+  const bodySign = (() => { const h = 0.01, du = sub(body(0.6 + h, 0), body(0.6 - h, 0)), dv = sub(body(0.6, h), body(0.6, -h)), q = cross(dv, du), o = up(0.6); return q[0] * o[0] + q[1] * o[1] > 0 ? -1 : 1; })();
   fns.forEach((f, s) => {
     let total = 0;
     const ev = (u: number, v: number) => f(clamp(u, 0, 1), s === BODY ? v - Math.floor(v) : clamp(v, 0, 1));
@@ -74,9 +75,10 @@ export function buildSkin(sh: Shape): Skin {
       const v0 = s === BODY ? v - h : Math.max(0, v - h), v1 = s === BODY ? v + h : Math.min(1, v + h);
       const du = mul(sub(ev(u1, v), ev(u0, v)), 1 / (u1 - u0)), dv = mul(sub(ev(u, v1), ev(u, v0)), 1 / (v1 - v0));
       let N = norm(cross(dv, du));
-      const ref: V3 = s === BODY ? sub(p, c(u < 0.15 ? u + 0.1 * smooth(0.15, 0.05, u) : u)) : s === TAIL ? tn : [0, 0, s === WING_L ? 1 : -1];
-      if (N[0] * ref[0] + N[1] * ref[1] + N[2] * ref[2] < 0) N = mul(N, -1);
-      if (!(Math.hypot(...N) > 0.5)) N = norm(ref);
+      // Which way is out? The body and wings are each wound one way throughout, so that never has to be guessed point by point.
+      const ref: V3 = s === TAIL ? tn : [0, 0, s === WING_L ? 1 : -1];
+      if (s === BODY) N = mul(N, -bodySign); else if (N[0] * ref[0] + N[1] * ref[1] + N[2] * ref[2] < 0) N = mul(N, -1);
+      if (!(Math.hypot(...N) > 0.5)) N = s === BODY ? norm(add([0.9, 0, 0], sub(p, c(u)))) : norm(ref);
       const sp = Math.hypot(...du) || 1e-3, sv = Math.max(Math.hypot(...dv), 1e-3);
       const cu = -2 * (() => { const q = add(sub(ev(u, v1), p), sub(ev(u, v0), p)); return (q[0] * N[0] + q[1] * N[1] + q[2] * N[2]) / 2; })() / Math.max((sv * (v1 - v0) / 2) ** 2, 1e-7);
       const breathe = s === BODY ? smooth(0.3, 0.5, u) * smooth(0.95, 0.7, u) * (0.55 - 0.45 * Math.cos(v * Math.PI * 2)) : s === TAIL ? 0 : 0.45 * (1 - u);

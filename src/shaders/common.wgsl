@@ -13,7 +13,7 @@ struct Feather { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f }
 struct Pose { a: vec4f, b: vec4f, g: vec4f }             // a: lift, speed, yaw, speed  b: open, bend, speed, growth  g: length, direction, curl, -
 struct Skin { p: vec3f, curv: f32, n: vec3f, breathe: f32, t: vec3f, speed: f32 }
 struct Vert { p: vec3f, n: vec3f, t: vec3f }
-struct Vane { cover: f32, rad: f32, q: f32, phase: f32, detail: f32, shaft: f32, fluff: f32, groove: f32 }
+struct Vane { clump: f32, cover: f32, rad: f32, q: f32, phase: f32, detail: f32, shaft: f32, fluff: f32, groove: f32 }
 
 const PI: f32 = 3.14159265;
 const PITCH: f32 = 0.085;
@@ -110,47 +110,50 @@ fn stepPose(f: Feather, q0: Pose, goal: vec4f, under: vec2f, over: vec2f, sideYa
   let tear: f32 = hold * (rub * 5.0 + min(abs(vB), 1.0) * 1.6) + abs(q.a.y) * 0.045 + g * 0.5;
   q.b.x = clamp(q.b.x + (tear * (1.0 - q.b.x) - q.b.x * (0.22 + hold * smoothing * 9.0)) * dt, 0.0, 1.0);
   // groom values and growth glide to where they were set
-  let e: f32 = 1.0 - exp(-dt * 4.5); q.g.x = mix(q.g.x, goal.x, e); q.g.y = mix(q.g.y, goal.y, e); q.g.z = mix(q.g.z, goal.z, e);
-  q.b.w = q.b.w + clamp(goal.w - q.b.w, -dt * 3.0, dt * 1.15);
+  let e: f32 = 1.0 - exp(-dt * 16.0); q.g.x = mix(q.g.x, goal.x, e); q.g.y = mix(q.g.y, goal.y, e); q.g.z = mix(q.g.z, goal.z, e);
+  q.b.w = q.b.w + clamp(goal.w - q.b.w, -dt * 9.0, dt * 2.6);
   return q;
 }
 
 // ---- the vane: outline, barbs, splits, down
 fn halfWidth(s: f32, kind: f32, round: f32) -> f32 {
-  let body: f32 = smoothstep(-0.04, 0.34, s) * pow(max(1.0 - pow(s, mix(2.6, 6.0, round)), 0.0), mix(0.72, 0.5, round));
-  let remex: f32 = smoothstep(-0.02, 0.10, s) * pow(max(1.0 - pow(s, mix(5.0, 14.0, round)), 0.0), 0.6) * (0.86 + 0.14 * s);
-  return select(body, remex, kind > 2.5);
+  if (kind > 2.5) { return 0.95 * smoothstep(-0.02, 0.10, s) * pow(max(1.0 - pow(s, mix(5.0, 14.0, round)), 0.0), 0.6) * (0.86 + 0.14 * s); }
+  if (kind > 1.5) { return 0.95 * smoothstep(-0.04, 0.32, s) * pow(max(1.0 - pow(s, mix(2.4, 4.4, round)), 0.0), mix(0.80, 0.58, round)); }
+  return 0.95 * smoothstep(-0.04, 0.40, s) * pow(max(1.0 - pow(s, mix(2.0, 3.0, round)), 0.0), mix(1.0, 0.78, round));
 }
+/** How freely the outer barbs hang apart: body feathers have loose, hair-fine margins, flight feathers are zipped to the edge. */
+fn looseness(kind: f32) -> f32 { return select(select(1.0, 0.55, kind > 1.5), 0.06, kind > 2.5); }
 fn vane(s: f32, x: f32, L: f32, W: f32, f: Feather, open: f32, px: f32) -> Vane {
-  let seed: f32 = f.c.z; let kind: f32 = f.a.w; let side: f32 = select(-1.0, 1.0, x > 0.0); let remex: f32 = select(0.0, 1.0, kind > 2.5);
+  let seed: f32 = f.c.z; let kind: f32 = f.a.w; let side: f32 = select(-1.0, 1.0, x > 0.0); let remex: f32 = select(0.0, 1.0, kind > 2.5); let loose: f32 = min(looseness(kind) * (0.85 + 0.35 * F.misc.z) + 0.30 * F.misc.z * remex, 1.0);
   let tanA: f32 = tan(f.d.z * (1.0 - 0.45 * s)); let ax: f32 = abs(x) * W;
   let w: f32 = halfWidth(s, kind, f.d.x) * (1.0 + f.d.y * side * 0.75) / (1.0 + abs(f.d.y) * 0.75);
   let rad: f32 = abs(x) / max(w, 0.0001);
-  let soft: f32 = F.misc.z;
+  if (rad > 1.05 && ax > 0.0004) { return Vane(0.0, 0.0, rad, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }
   // barb coordinate: where along the shaft the barb through this point began. Barbs sweep towards the tip.
-  let wob: f32 = (noise2(vec2f(s * 9.0 + seed * 60.0, side * 3.0 + rad * 1.5)) - 0.5) * (0.018 + 0.05 * open);
-  let q: f32 = s - (ax / tanA) / L * (1.0 - 0.18 * min(rad, 1.0)) + wob;
-  let N: f32 = mix(clamp(L * 760.0, 34.0, 78.0), 170.0, remex); let phase: f32 = q * N;
-  let fw: f32 = px * N / L * (1.0 + 1.0 / tanA) * 0.75; let detail: f32 = 1.0 - smoothstep(0.22, 0.75, fw);
-  let id: f32 = floor(phase); let hs: f32 = h21(vec2f(id + side * 311.0, seed * 713.0));
-  // barb tips end at slightly different lengths, more so on soft plumage
-  let ragged: f32 = (hs - 0.70) * mix(0.30, 0.55, soft) * mix(1.0, 0.18, remex) * mix(0.35, 1.0, detail);
-  let e1: f32 = (1.0 + ragged - rad) * w * W; var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, e1);
+  let q: f32 = s - (ax / tanA) / L * (1.0 - 0.18 * min(rad, 1.0));
+  // barbs cling together in tufts, which is what the eye picks up from further away
+  let cx: f32 = q * mix(17.0, 34.0, remex) + seed * 90.0; let clump: f32 = noise2(vec2f(cx, side * 4.0 + rad * 1.1)) - 0.5;
+  let N: f32 = mix(clamp(L * 900.0, 30.0, 84.0), 170.0, remex); let phase: f32 = q * N + clump * loose * 1.2;
+  let fw: f32 = px * N / L * (1.0 + 1.0 / tanA) * 0.6; let detail: f32 = 1.0 - smoothstep(0.30, 0.95, fw);
+  let id: f32 = floor(phase); let hs: f32 = h21(vec2f(id + side * 311.0, seed * 713.0)); let gv: f32 = (phase - id - 0.5) * 2.0;
+  let reachB: f32 = 1.0 - loose * (0.42 * hs * hs * mix(0.5, 1.0, detail) + 0.30 * max(clump + 0.18, 0.0)); var cover: f32 = smoothstep(-0.6 * px, 0.6 * px, (reachB - rad) * w * W);
+  // towards the margin the barbs part, leaving fine gaps
+  let gap0: f32 = smoothstep(0.25, 1.0, max(rad, (s - 0.62) * 2.2)) * 0.80 * loose; let aa: f32 = clamp(fw * 1.6, 0.18, 1.0);
+  let hair: f32 = 1.0 - smoothstep(1.0 - gap0 - aa * 0.5, 1.0 - gap0 + aa * 0.5, abs(gv)); cover = cover * mix(1.0, mix(1.0 - 0.55 * gap0, hair, detail), step(0.02, gap0));
   // splits: the vane parts between two barbs and the gap widens to the edge
-  let M: f32 = mix(7.0, 13.0, remex); let cell: f32 = q * M + seed * 7.0; let ci: f32 = floor(cell); let hc: f32 = h21(vec2f(ci + side * 57.0, seed * 331.0));
-  let at: f32 = 0.25 + 0.5 * h11(hc * 77.0); let give: f32 = smoothstep(1.0 - hc, 1.15 - hc, open * 1.05 + 0.13);
-  let reach: f32 = smoothstep(0.55 - 0.5 * give, 1.05, rad); let gap: f32 = give * reach * (0.05 + 0.30 * open);
-  let gd: f32 = (abs(cell - ci - at) - gap) * L / M; cover = cover * mix(1.0, smoothstep(-0.5 * px, 0.8 * px, gd), smoothstep(0.0, 0.015, gap));
+  let M: f32 = mix(5.0, 13.0, remex); let cell: f32 = q * M + seed * 7.0; let ci: f32 = floor(cell); let hc: f32 = h21(vec2f(ci + side * 57.0, seed * 331.0));
+  let give: f32 = smoothstep(1.0 - hc, 1.15 - hc, open * 1.05 + 0.10);
+  if (give > 0.01) { let at: f32 = 0.25 + 0.5 * h11(hc * 77.0); let gap: f32 = give * smoothstep(0.55 - 0.5 * give, 1.05, rad) * (0.05 + 0.30 * open); let gd: f32 = (abs(cell - ci - at) - gap) * L / M; cover = cover * mix(1.0, smoothstep(-0.5 * px, 0.8 * px, gd), smoothstep(0.0, 0.015, gap)); }
   // loose down near the root: separate wandering barbs with fine barbules
   let downy: f32 = select(1.0 - smoothstep(f.d.w - 0.14, f.d.w + 0.05, s + rad * 0.10 * (1.0 - remex)), 1.0, kind < 0.5);
-  let n2: f32 = N * 0.32; let warp: f32 = (noise2(vec2f(q * 13.0 + seed * 9.0, rad * 3.5 + side * 5.0)) - 0.5) * 2.4 * rad; let dp: f32 = fract(q * n2 + warp) - 0.5;
-  let dw: f32 = px * n2 / L * 1.4; let strand: f32 = 1.0 - smoothstep(0.15, 0.15 + max(dw, 0.12), abs(dp)); let fz: f32 = noise2(vec2f(phase * 1.7, rad * 40.0)) * 0.45;
-  let fluffy: f32 = mix(0.62, clamp(strand + fz * (1.0 - rad * 0.5), 0.0, 1.0), 1.0 - smoothstep(0.4, 1.3, dw)); cover = cover * mix(1.0, fluffy * (1.0 - 0.75 * smoothstep(0.55, 1.05, rad)), downy);
-  // the shaft tapers to nothing at the tip
-  let sw: f32 = mix(0.030, 0.052, remex) * W * (1.04 - s) + 0.00022; let shaft: f32 = (1.0 - smoothstep(sw - 0.5 * px, sw + 0.7 * px, ax)) * smoothstep(3.0, 0.9, px / sw) * (1.0 - smoothstep(0.88, 0.97, s));
-  cover = max(cover, shaft * step(s, 0.95));
-  let gv: f32 = (phase - id - 0.5) * 2.0;
-  return Vane(cover, rad, q, phase, detail, shaft, downy, gv);
+  if (downy > 0.01) {
+    let n2: f32 = N * 0.32; let warp: f32 = (noise2(vec2f(q * 13.0 + seed * 9.0, rad * 3.5 + side * 5.0)) - 0.5) * 2.4 * rad; let dp: f32 = fract(q * n2 + warp) - 0.5;
+    let dw: f32 = px * n2 / L * 1.4; let strand: f32 = 1.0 - smoothstep(0.15, 0.15 + max(dw, 0.12), abs(dp));
+    let fluffy: f32 = mix(0.62, clamp(strand + 0.22 * (1.0 - rad * 0.5), 0.0, 1.0), 1.0 - smoothstep(0.4, 1.3, dw)); cover = cover * mix(1.0, fluffy * (1.0 - 0.75 * smoothstep(0.55, 1.05, rad)), downy);
+  }
+  // the shaft tapers to nothing at the tip, and is barely visible on body feathers
+  let sw: f32 = mix(0.024, 0.052, remex) * W * (1.04 - s) + 0.00016; let shaft: f32 = (1.0 - smoothstep(sw - 0.5 * px, sw + 0.7 * px, ax)) * smoothstep(3.0, 0.9, px / sw) * (1.0 - smoothstep(0.80, 0.94, s)) * mix(0.45, 1.0, remex);
+  return Vane(clump, cover, rad, q, phase, detail, shaft, downy, gv);
 }
 
 // ---- colour
@@ -163,10 +166,12 @@ fn pattern(f: Feather, v: Vane, s: f32, x: f32, L: f32, W: f32, px: f32, r0: vec
   let start: f32 = f.d.w; var c: vec3f = mix(r0.xyz, r1.xyz, smoothstep(start - 0.12, start + 0.12, s));
   let bars: f32 = r3.x; let bphase: f32 = across * bars + seed * 0.3 + 0.1 * noise1(x * 4.0 + seed * 20.0);
   let bar: f32 = smoothstep(0.5, 0.72, abs(fract(bphase) - 0.5) * 2.0) * step(0.5, bars) * smoothstep(start, start + 0.1, s); c = c * mix(1.0, 0.10, bar * r3.y);
-  let edge: f32 = smoothstep(0.66, 0.92, v.rad + 0.1 * noise1(v.phase * 0.35)) * r1.w; let tip: f32 = smoothstep(r2.w - r0.w, r2.w + r0.w, across + 0.03 * (noise1(x * 5.0 + seed * 50.0) - 0.5) + 0.05 * abs(x));
-  // pale tips are V-shaped drops, not straight bands
-  let drop: f32 = smoothstep(0.0, 0.10, (s - r2.w + 0.05) * 1.5 + 0.10 - abs(x) * 0.30); let tipM: f32 = max(mix(tip, tip * drop, step(0.05, r3.w)), edge * smoothstep(start, start + 0.25, s));
+  let edge: f32 = smoothstep(0.80, 0.97, v.rad + 0.1 * noise1(v.phase * 0.35)) * r1.w; let tip: f32 = smoothstep(r2.w - r0.w, r2.w + r0.w, across + 0.03 * (noise1(x * 5.0 + seed * 50.0) - 0.5) + 0.05 * abs(x));
+  // pale tips are teardrops lying along the shaft, narrow where they start
+  let k: f32 = clamp((s - r2.w + 0.07) / (1.07 - r2.w), 0.0, 1.0); let dropW: f32 = 0.95 * k * mix(0.55, 1.0, seed); let drop: f32 = (1.0 - smoothstep(dropW * 0.6, dropW + 0.12, v.rad)) * smoothstep(0.0, 0.25, k);
+  let tipM: f32 = max(select(tip, drop, r3.w > 0.05), edge * smoothstep(start, start + 0.25, s));
   c = mix(c, r2.xyz, tipM);
+  if (r3.z < 0.01) { return c; }
   let wave: f32 = sin((across * 26.0 + noise2(vec2f(x * 3.0 + seed * 30.0, s * 9.0)) * 4.2) * 2.4); let verm: f32 = smoothstep(0.05, 0.6, wave) * r3.z * smoothstep(start, start + 0.2, s); c = c * (1.0 - 0.5 * mix(0.4, verm, fine * step(0.01, r3.z)) * step(0.01, r3.z));
   return c;
 }
@@ -178,23 +183,22 @@ fn shade(p: vec3f, n0: vec3f, t0: vec3f, f: Feather, v: Vane, s: f32, x: f32, al
   let V: vec3f = normalize(F.cam.xyz - p); let face: f32 = select(-1.0, 1.0, dot(n0, V) > 0.0); let N0: vec3f = normalize(n0) * face; let T: vec3f = normalize(t0); let L: vec3f = F.sun.xyz;
   let B: vec3f = normalize(cross(N0, T)) * face * select(1.0, -1.0, f.a.z > 1.5 && f.a.z < 2.5); let side: f32 = select(-1.0, 1.0, x > 0.0); let A: f32 = f.d.z * (1.0 - 0.45 * s);
   let Tb: vec3f = normalize(T * cos(A) + B * side * sin(A)); let up: vec3f = cross(Tb, N0);
-  let wild: f32 = (h21(vec2f(floor(v.phase) + side * 311.0, f.c.z * 713.0)) - 0.5) * v.detail;
-  let N: vec3f = normalize(N0 + up * (v.groove * 0.42 * v.detail + wild * 0.22 + (noise2(vec2f(v.q * 15.0 + f.c.z * 90.0, side * 4.0 + v.rad)) - 0.5) * 0.55) + B * x * 0.28 + T * 0.04 * wild);
+  let loose: f32 = looseness(f.a.w); let hb: f32 = h21(vec2f(floor(v.phase) + side * 311.0, f.c.z * 713.0)); let wild: f32 = (hb - 0.5) * v.detail;
+  let N: vec3f = normalize(N0 + up * (v.groove * 0.40 * v.detail + wild * 0.30 + v.clump * 0.42) + B * x * mix(0.26, 0.10, loose) + T * 0.04 * wild);
   let H: vec3f = normalize(L + V); let nl: f32 = dot(N, L); let wrap: f32 = clamp((nl + 0.22) / 1.22, 0.0, 1.0); let thin: f32 = clamp(-nl * 0.55, 0.0, 1.0);
   // feathers above hide the base of this one; lifting them lets light in
-  let cover: f32 = mix(mix(0.30, 1.0, smoothstep(0.18, 0.80, s)), 1.0, smoothstep(0.0, 0.8, lift) * 0.6);
+  let cover: f32 = mix(mix(mix(0.30, 0.55, loose), 1.0, smoothstep(0.18, 0.80, s)), 1.0, smoothstep(0.0, 0.8, lift) * 0.6);
   let ao: f32 = cover * mix(1.0, 0.80, v.groove * v.groove * v.detail);
-  let clump: f32 = noise2(vec2f(v.q * mix(15.0, 34.0, step(2.5, f.a.w)) + f.c.z * 90.0, side * 4.0 + v.rad * 1.3)) - 0.5;
-  let hue: f32 = 1.0 + (f.e.z - 0.5) * 0.22; let a: vec3f = alb * hue * (1.0 + wild * 0.24 + clump * 0.42);
+  let hue: f32 = 1.0 + (f.e.z - 0.5) * mix(0.20, 0.13, loose); let a: vec3f = alb * hue * (1.0 + wild * 0.28 + v.clump * mix(0.36, 0.40, loose));
   var c: vec3f = a * (F.sunCol.xyz * (wrap * sh + thin * 0.5 * (0.4 + 0.6 * sh)) + skyLight(N) * ao);
   let th: f32 = dot(Tb, H); let fib: f32 = pow(max(1.0 - th * th, 0.0), 36.0) * clamp(nl + 0.15, 0.0, 1.0);
   let nv: f32 = max(dot(N, V), 0.0); let rim: f32 = pow(1.0 - nv, 4.0);
-  c = c + F.sunCol.xyz * fib * sh * mix(0.05, 0.022, F.misc.z) * (0.4 + a * 2.2) * (1.0 - 0.7 * v.fluff) + skyLight(reflect(-V, N)) * rim * 0.07 * ao;
+  c = c + F.sunCol.xyz * fib * sh * mix(0.055, 0.022, F.misc.z) * (0.35 + a * 1.6) * mix(1.0, 0.25 + 1.6 * hb * hb, v.detail) * (1.0 - 0.7 * v.fluff) + skyLight(reflect(-V, N)) * rim * 0.07 * ao;
   if (r4.x > 1.0) {
     let nm: f32 = r4.x * (1.0 + (f.e.w - 0.5) * 0.10 + wild * 0.10 + (s - 0.7) * 0.10);
-    let m: f32 = r4.y * (1.0 - v.fluff) * smoothstep(0.30, 0.55, s) * (1.0 - smoothstep(0.04, 0.25, max(max(alb.x, alb.y), alb.z)));
+    let m: f32 = r4.y * (1.0 - v.fluff) * smoothstep(0.30, 0.55, s) * (1.0 - smoothstep(0.03, 0.16, max(max(alb.x, alb.y), alb.z))) * mix(1.0, 0.4 + 1.2 * hb, v.detail) * (1.0 + 1.2 * v.clump);
     let nh: f32 = max(dot(N, H), 0.0); let lobe: f32 = pow(nh, 26.0) * 0.85 + pow(nh, 5.0) * 0.16;
-    c = c + film(nm, max(dot(V, H), 0.0)) * F.sunCol.xyz * lobe * clamp(nl * 3.0, 0.0, 1.0) * sh * m * 0.34 + film(nm, nv) * skyLight(reflect(-V, N)) * m * 0.17 * ao * (0.35 + 0.65 * nv);
+    c = c + film(nm, max(dot(V, H), 0.0)) * F.sunCol.xyz * lobe * clamp(nl * 3.0, 0.0, 1.0) * sh * m * 0.13 + film(nm, nv) * skyLight(reflect(-V, N)) * m * 0.075 * ao * (0.35 + 0.65 * nv);
   }
   let sf: f32 = v.shaft * (0.4 + 0.6 * smoothstep(0.1, 0.5, s)); c = mix(c, (a * 0.75 + 0.05) * (F.sunCol.xyz * clamp(nl, 0.0, 1.0) * sh + skyLight(N) * ao) * 1.15, sf * 0.8);
   return c;

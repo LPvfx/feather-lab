@@ -13,7 +13,7 @@ export function createWebGL2(canvas: HTMLCanvasElement, o: { max: number; seg: n
     gl.useProgram(p); const b = gl.getUniformBlockIndex(p, 'FrameU'); if (b !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, b, 0);
     ['skinT', 'featherT', 'poseA', 'poseB', 'poseG', 'goalT', 'nearT', 'shadowT'].forEach((n, i) => { const l = gl.getUniformLocation(p, n); if (l) gl.uniform1i(l, i); }); return { p, sun: gl.getUniformLocation(p, 'toSun'), reg: gl.getUniformLocation(p, 'regions') };
   };
-  const P = { sim: prog(G.QUAD_VS, G.SIM_FS), feather: prog(G.FEATHER_VS, G.FEATHER_FS), fsh: prog(G.FEATHER_VS, G.FEATHER_SHADOW_FS), skin: prog(G.SKIN_VS, G.SKIN_FS), ssh: prog(G.SKIN_VS, G.EMPTY_FS), solid: prog(G.SOLID_VS, G.SOLID_FS), osh: prog(G.SOLID_VS, G.EMPTY_FS), back: prog(G.BACK_VS, G.BACK_FS), leaf: prog(G.LEAF_VS, G.LEAF_FS) };
+  const P = { sim: prog(G.QUAD_VS, G.SIM_FS), feather: prog(G.FEATHER_VS, G.FEATHER_FS), fsh: prog(G.FEATHER_VS, G.EMPTY_FS), skin: prog(G.SKIN_VS, G.SKIN_FS), ssh: prog(G.SKIN_VS, G.EMPTY_FS), solid: prog(G.SOLID_VS, G.SOLID_FS), osh: prog(G.SOLID_VS, G.EMPTY_FS), back: prog(G.BACK_VS, G.BACK_FS), leaf: prog(G.LEAF_VS, G.LEAF_FS) };
   const tex = (w: number, h: number, fmt: number = gl.RGBA32F) => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
   const put = (t: WebGLTexture, w: number, h: number, d: Float32Array) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, d); };
   const pad = (d: ArrayLike<number>, w: number, h: number) => { const q = new Float32Array(w * h * 4); q.set(Array.prototype.slice.call(d, 0, q.length)); return q; };
@@ -51,12 +51,12 @@ export function createWebGL2(canvas: HTMLCanvasElement, o: { max: number; seg: n
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); bind(false);
       const all = (sun: boolean) => {
         const use = (p: { p: WebGLProgram; sun: WebGLUniformLocation | null }) => { gl.useProgram(p.p); if (p.sun) gl.uniform1i(p.sun, sun ? 1 : 0); };
-        if (!sun) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); use(sun ? P.fsh : P.feather); gl.bindVertexArray(vF); gl.drawElementsInstanced(gl.TRIANGLES, st.i.length, gl.UNSIGNED_SHORT, 0, count); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         use(sun ? P.ssh : P.skin); gl.bindVertexArray(vK); gl.drawElements(gl.TRIANGLES, si.length, gl.UNSIGNED_SHORT, 0); use(sun ? P.osh : P.solid); gl.bindVertexArray(vO); gl.drawArrays(gl.TRIANGLES, 0, solidN);
+        if (!sun) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); use(sun ? P.fsh : P.feather); gl.bindVertexArray(vF); gl.drawElementsInstanced(gl.TRIANGLES, st.i.length, gl.UNSIGNED_SHORT, 0, count); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       };
       gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.viewport(0, 0, o.shadow, o.shadow); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); all(true); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); bind(true);
-      gl.depthMask(false); gl.depthFunc(gl.ALWAYS); gl.useProgram(P.back.p); gl.bindVertexArray(vNone); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.depthFunc(gl.LESS); all(false);
+      all(false); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.useProgram(P.back.p); gl.bindVertexArray(vNone); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(false); gl.depthFunc(gl.ALWAYS); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(P.leaf.p); gl.bindVertexArray(vNone); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
     },
     async idle() { gl.finish(); },

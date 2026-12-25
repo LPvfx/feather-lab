@@ -14,7 +14,7 @@ export function bindInput(el: HTMLElement, world: World, onFirst: () => void) {
   el.addEventListener('pointermove', (e) => {
     const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (e.pointerId === orbit) { world.cam.orbit(dx / unit(), dy / unit()); return; }
-    if (two && pts.size >= 2) { const q = pair(); world.cam.orbit((q.x - two.x) / unit(), (q.y - two.y) / unit()); if (two.d > 10 && q.d > 10) world.cam.zoom(two.d / q.d, aim); two = q; } else if (!hold) world.touch(nx(e.clientX), ny(e.clientY));
+    if (two && pts.size >= 2) { const q = pair(); world.cam.orbit((q.x - two.x) / unit(), (q.y - two.y) / unit()); if (two.d > 10 && q.d > 10) world.cam.zoom(two.d / q.d, aim); two = q; } else if (!hold) world.aim(nx(e.clientX), ny(e.clientY));
   });
   const end = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return;

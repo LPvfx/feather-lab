@@ -9,6 +9,8 @@ for (const sp of SPECIES) {
   const skin = buildSkin(sp.shape), t = performance.now(), p = growPlumage(sp, skin, 3600), ms = performance.now() - t;
   // the skin may bulge, but must never double back on itself
   let folds = 0; for (const v of [0, 0.25, 0.4, 0.5]) for (let u = 0.03; u < 0.9; u += 0.016) { const [a, b, c] = [0, 0.016, 0.032].map((d) => sample(skin.pos, 0, u + d, v)); if ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) + (b[2] - a[2]) * (c[2] - b[2]) < 0) folds++; }
+  let flips = 0; for (let j = 0; j < 24; j++) for (let i = 2; i < 60; i++) { const a = sample(skin.nrm, 0, i / 63, j / 24), b = sample(skin.nrm, 0, (i + 1) / 63, j / 24); if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < 0) flips++; }
+  if (flips) { console.log(`${sp.id}: skin turns inside out at ${flips} places`); process.exitCode = 1; }
   if (folds) { console.log(`${sp.id}: skin doubles back at ${folds} places`); process.exitCode = 1; }
   const cells = new Map<string, [number, number][]>();
   for (let i = 0; i < p.count; i++) {

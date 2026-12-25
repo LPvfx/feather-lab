@@ -13,14 +13,14 @@ fn featherVert(i: u32, sx: vec2f) -> FO {
   let g = q.b.w; o.p = v.p; o.n = v.n; o.t = v.t; o.sx = sx; o.id = i; o.st = vec2f(q.b.x, q.a.x);
   o.size = vec2f(f.b.x * q.g.x * (0.12 + 0.88 * g), f.b.y * mix(1.0, q.g.x, 0.5) * (0.25 + 0.75 * g)); return o;
 }
-@vertex fn featherVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = featherVert(i, sx); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
-@vertex fn featherShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { var o = featherVert(i, sx); o.pos = F.svp * vec4f(o.p, 1.0); return o; }
-@fragment fn featherShadowFS(o: FO) { let f = feathers[o.id]; if (abs(o.sx.y) > halfWidth(o.sx.x, f.a.w, f.d.x) * 0.96 || (f.a.w < 0.5)) { discard; } }
+@vertex fn featherVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> FO { let f = feathers[i]; var o = featherVert(i, vec2f(sx.x, sx.y * min(1.0, halfWidth(sx.x, f.a.w, f.d.x) + 0.16))); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
+// the shadow is cut to the feather's outline by its own triangles, so it needs no fragment work at all
+@vertex fn featherShadowVS(@location(0) sx: vec2f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f { let f = feathers[i]; let v = featherAt(f, poses[i], sx.x, sx.y * halfWidth(sx.x, f.a.w, f.d.x) * select(0.86, 0.0, f.a.w < 0.5)); return F.svp * vec4f(v.p, 1.0); }
 
 fn shadow(p: vec3f, n: vec3f) -> f32 {
   let q = F.svp * vec4f(p + n * 0.0016 + F.sun.xyz * 0.0035, 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; let e = 1.1 / F.res.z; var s = 0.0;
-  for (var i = 0; i < 4; i++) { let k = vec2f(f32(i & 1) - 0.5, f32(i >> 1) - 0.5); s += textureSampleCompareLevel(shadowT, shadowS, uv + k * e * 1.6, q.z); }
-  return s * 0.25;
+  for (var i = 0; i < 2; i++) { let k = vec2f(f32(i) - 0.5, 0.5 - f32(i)); s += textureSampleCompareLevel(shadowT, shadowS, uv + k * e * 1.3, q.z); }
+  return s * 0.5;
 }
 @fragment fn featherFS(o: FO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
   let f = feathers[o.id]; let r = u32(f.e.x) * 5u;
@@ -36,11 +36,11 @@ fn shadow(p: vec3f, n: vec3f) -> f32 {
 // ---- dark down on the skin itself, seen only where feathers part
 struct SO { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f }
 fn skinVert(i: u32) -> SO { let s = i32(i / 3136u); let k = i % 3136u; let u = f32(k % 64u) / 63.0; let v = f32(k / 64u) / 48.0; let S = skin(s, u, select(v, min(v, 0.9999), s == 0)); var o: SO;
-  o.n = S.n; o.p = S.p - S.n * select(0.0015, 0.004, s > 0); o.uv = vec2f(u, v); o.c = vec4f(mix(regions[1].xyz * 0.75, regions[0].xyz * 0.62 + 0.02, select(smoothstep(0.16, 0.30, u), 1.0, s > 0)), 0.0); return o; }
+  o.n = S.n; o.p = S.p - S.n * select(0.0015, 0.004, s > 0); o.uv = vec2f(u, v); o.c = vec4f(mix(regions[1].xyz * 0.75, regions[75].xyz, select(smoothstep(0.16, 0.30, u), 1.0, s > 0)), 0.0); return o; }
 @vertex fn skinVS(@builtin(vertex_index) i: u32) -> SO { var o = skinVert(i); o.pos = F.vp * vec4f(o.p, 1.0); return o; }
 @vertex fn skinShadowVS(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { let o = skinVert(i); return F.svp * vec4f(o.p - o.n * 0.004, 1.0); }
 @fragment fn skinFS(o: SO) -> @location(0) vec4f { let n = normalize(o.n); let z = noise2(o.uv * vec2f(260.0, 420.0)) * 0.6 + noise2(o.uv * vec2f(90.0, 900.0)) * 0.6;
-  let l = clamp(dot(n, F.sun.xyz) * 0.6 + 0.3, 0.0, 1.0) * shadow(o.p, n); return vec4f(tone(o.c.xyz * (0.4 + z) * (F.sunCol.xyz * l + skyLight(n) * 0.45)), 1.0); }
+  let l = clamp(dot(n, F.sun.xyz) * 0.6 + 0.3, 0.0, 1.0) * shadow(o.p, n); return vec4f(tone(o.c.xyz * (0.4 + z) * (F.sunCol.xyz * l + skyLight(n) * 0.95)), 1.0); }
 
 // ---- eye, bill, legs, branch
 @vertex fn solidVS(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec4f, @location(3) uv: vec2f) -> SO { var o: SO; o.p = p; o.n = n; o.c = c; o.uv = uv; o.pos = F.vp * vec4f(p, 1.0); return o; }
@@ -62,9 +62,9 @@ struct BO { @builtin(position) pos: vec4f, @location(0) d: vec2f, @location(1) @
 @vertex fn backVS(@builtin(vertex_index) i: u32) -> BO { var o: BO; let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0; o.pos = vec4f(p, 1.0, 1.0); o.d = p; return o; }
 @fragment fn backFS(o: BO) -> @location(0) vec4f {
   let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w); let az = atan2(d.x, d.z); let el = d.y;
-  let m = noise2(vec2f(az * 2.4 + 3.0, el * 2.8)) * 0.6 + noise2(vec2f(az * 5.3, el * 5.0 + 9.0)) * 0.4; let trunk = smoothstep(0.55, 0.85, noise1(az * 6.5 + 4.0 + 0.4 * el));
+  let m = noise2(vec2f(d.x * 2.6 + 13.0, d.z * 1.7 + el * 2.8 + 9.0)) * 0.6 + noise2(vec2f(d.x * 5.6 + 21.0, d.z * 3.1 + el * 5.0 + 19.0)) * 0.4; let trunk = smoothstep(0.55, 0.85, noise1(d.x * 6.8 + d.z * 2.3 + 24.0 + 0.4 * el));
   var c = mix(vec3f(0.050, 0.070, 0.026), vec3f(0.24, 0.29, 0.13), smoothstep(0.22, 0.78, m + el * 0.35)) * (F.sky.xyz * 0.7 + F.sunCol.xyz * 0.22); c = mix(c, F.sky.xyz * vec3f(0.62, 0.66, 0.60), smoothstep(0.0, 0.75, el + (m - 0.5) * 0.9) * 0.75); c = c * (1.0 - 0.38 * trunk);
-  for (var i = 0; i < 14; i++) { let h = f32(i); let a = (h11(h * 3.1 + 2.0) - 0.5) * 6.28; let q = vec2f(az - a - 6.2832 * round((az - a) / 6.2832), el - (h11(h * 7.7) * 0.8 - 0.22)); let r = 0.025 + 0.045 * h11(h * 5.3); let l = length(q) / r; c += F.sunCol.xyz * vec3f(0.80, 0.86, 0.42) * (1.0 - smoothstep(0.72, 1.12, l)) * (0.65 + 0.35 * l) * 0.075 * (0.35 + h11(h * 9.1)); }
+  for (var i = 0; i < 9; i++) { let h = f32(i); let a = (h11(h * 3.1 + 2.0) - 0.5) * 6.28; let q = vec2f(az - a - 6.2832 * round((az - a) / 6.2832), el - (h11(h * 7.7) * 0.8 - 0.22)); let r = 0.025 + 0.045 * h11(h * 5.3); let l = length(q) / r; c += F.sunCol.xyz * vec3f(0.80, 0.86, 0.42) * (1.0 - smoothstep(0.72, 1.12, l)) * (0.65 + 0.35 * l) * 0.075 * (0.35 + h11(h * 9.1)); }
   let g = h21(floor(o.pos.xy)) - 0.5; let v = 1.0 - 0.22 * dot(o.d, o.d); return vec4f(tone(c * v) + g / 255.0, 1.0);
 }
 @vertex fn leafVS(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> BO {
