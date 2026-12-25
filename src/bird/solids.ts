@@ -32,9 +32,10 @@ export function solids(sp: Species, skin: Skin): Float32Array {
     tube((a) => [mix(top[0], ank[0], a), mix(top[1], ank[1], a), mix(top[2], ank[2], a)], (a) => 0.0085 + 0.003 * a * a, 6);
     for (const [dz, dirn, reach] of [[-0.3, 1, 2.35], [0.02, 1, 2.6], [0.34, 1, 2.35], [0, -1, 2.0]]) tube((a) => { const t = (a * reach - 0.12) * dirn, rr = R + 0.006; return [foot[0] + Math.sin(t) * rr, foot[1] + Math.cos(t) * rr, foot[2] + dz * 0.055 * Math.min(1, a * 1.6)]; }, (a) => 0.0082 * (1 - 0.72 * a * a * a) * (1 + 0.12 * Math.sin(a * 19)), 12);
   }
-  sweep(70, 20, (a, b) => { const z = mix(-1.9, 1.25, a), c = branch(z), t = b * TAU, r = R * (1 + 0.10 * Math.sin(z * 9 + 1) + 0.06 * Math.sin(z * 23) + 0.05 * Math.sin(t * 3 + z * 7)); return [c[0] + Math.cos(t) * r, c[1] + Math.sin(t) * r, z]; }, () => [0.11, 0.082, 0.06], 3, (a, b) => [b, a], (a) => branch(mix(-1.9, 1.25, a)));
+  sweep(110, 18, (a, b) => { const z = zAt(a), c = branch(z), t = b * TAU, r = R * (1 + 0.10 * Math.sin(z * 9 + 1) + 0.06 * Math.sin(z * 23) + 0.05 * Math.sin(t * 3 + z * 7)); return [c[0] + Math.cos(t) * r, c[1] + Math.sin(t) * r, z]; }, () => [0.11, 0.082, 0.06], 3, (a, b) => [b, a], (a) => branch(zAt(a)));
   return new Float32Array(o);
 }
+const zAt = (a: number) => mix(-7, 1.3, Math.pow(a, 0.62));
 /** The branch runs from close to the viewer to far behind the bird. */
-export const branch = (z: number): V3 => [-0.03 + z * 0.16 + 0.02 * Math.sin(z * 2.2), -0.262 + 0.045 * z * z * (z > 0 ? -0.5 : 1) + 0.012 * Math.sin(z * 4), z];
+export const branch = (z: number): V3 => [-0.03 + z * 0.16 + 0.02 * Math.sin(z * 2.2), -0.262 + (z > 0 ? -0.022 * z * z : 0.055 * Math.pow(-z, 1.35)) + 0.012 * Math.sin(z * 4), z];
 void clamp;

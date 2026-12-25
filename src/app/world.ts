@@ -115,7 +115,7 @@ export class World {
     const l = S.light, sun = norm([mix(0.75, 0.35, l), mix(0.32, 0.95, l), 0.72]), warm = 1 - l;
     u.set(c.vp, F.vp); u.set(ortho([-0.06, 0.02, 0], mul(sun, -1), sp.id === 'macaw' ? 0.95 : 0.66, 2), F.svp);
     set(F.cam, c.pos, this.time); set(F.right, c.right, c.tan); set(F.up, c.up, c.aspect); set(F.fwd, c.fwd, STEP); u[F.res] = this.w; u[F.res + 1] = this.h; u[F.res + 3] = 0;
-    set(F.sun, sun, l); set(F.sunCol, [mix(2.7, 2.75, l), mix(1.55, 2.6, l), mix(0.78, 2.35, l)].map((x) => x * mix(0.8, 1.12, l)), 0); set(F.sky, [mix(0.34, 0.60, l), mix(0.40, 0.76, l), mix(0.58, 0.90, l)], 0); set(F.ground, [0.16 + 0.10 * warm, 0.17 + 0.02 * warm, 0.09], 0);
+    set(F.sun, sun, l); set(F.sunCol, [mix(2.5, 2.35, l), mix(1.42, 2.2, l), mix(0.70, 1.95, l)].map((x) => x * mix(0.8, 1.12, l)), 0); set(F.sky, [mix(0.34, 0.60, l), mix(0.40, 0.76, l), mix(0.58, 0.90, l)], 0); set(F.ground, [0.16 + 0.10 * warm, 0.17 + 0.02 * warm, 0.09], 0);
     set(F.wind, norm([-0.86, 0.12, -0.3]), S.wind * calm); set(F.gustDir, this.gust.dir, 0); u[F.gust] = age; u[F.gust + 1] = 0.26; u[F.gust + 2] = this.gust.power * calm * 1.05; 
     set(F.touch, add(f.p, [0, 0, 0]), f.r); set(F.touchV, f.v, f.press);
     u[F.misc + 1] = Math.sin(this.time * 2.1) * (0.8 + 0.2 * Math.sin(this.time * 0.37)); u[F.misc + 2] = S.soft; u[F.look] = 1; u[F.look + 2] = c.now.dist;

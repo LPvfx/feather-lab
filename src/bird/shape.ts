@@ -13,6 +13,7 @@ export interface Shape {
   lineX: [number, number][]; lineY: [number, number][]; wide: [number, number][]; tall: [number, number][];
   shoulder: number; wingTip: [number, number]; wingChord: number; wingRise: number;
   tailLen: number; tailSpread: number; tailDrop: number;
+  eye: [number, number]; heart?: number; // where the eye sits (u, v); how far an owl's face dips between the eyes
 }
 
 export interface Skin {
@@ -33,7 +34,8 @@ export function buildSkin(sh: Shape): Skin {
     const a = v * Math.PI * 2, o = up(u), t = tl(u), w = wd(u);
     // slightly egg-shaped section: fuller below than above
     const s = Math.sin(a), k = Math.cos(a), belly = k < 0 ? 1.06 : 0.96;
-    return add(add(c(u), mul(o, k * t * belly)), [0, 0, s * w * (1 - 0.1 * k)]);
+    const dip = 1 - (sh.heart ?? 0) * Math.exp(-Math.pow(a > Math.PI ? a - 2 * Math.PI : a, 2) * 5) * smooth(0.14, 0.05, u);
+    return add(add(c(u), mul(o, k * t * belly * dip)), [0, 0, s * w * (1 - 0.1 * k)]);
   };
   // Half width of the body beside a point of the side view, for laying the wing on the flank.
   const flank = (x: number, y: number) => {
@@ -71,7 +73,7 @@ export function buildSkin(sh: Shape): Skin {
       const v0 = s === BODY ? v - h : Math.max(0, v - h), v1 = s === BODY ? v + h : Math.min(1, v + h);
       const du = mul(sub(ev(u1, v), ev(u0, v)), 1 / (u1 - u0)), dv = mul(sub(ev(u, v1), ev(u, v0)), 1 / (v1 - v0));
       let N = norm(cross(dv, du));
-      const ref: V3 = s === BODY ? sub(p, c(u)) : s === TAIL ? tn : [0, 0, s === WING_L ? 1 : -1];
+      const ref: V3 = s === BODY ? sub(p, c(u < 0.15 ? u + 0.1 * smooth(0.15, 0.05, u) : u)) : s === TAIL ? tn : [0, 0, s === WING_L ? 1 : -1];
       if (N[0] * ref[0] + N[1] * ref[1] + N[2] * ref[2] < 0) N = mul(N, -1);
       if (!(Math.hypot(...N) > 0.5)) N = norm(ref);
       const sp = Math.hypot(...du) || 1e-3, sv = Math.max(Math.hypot(...dv), 1e-3);
@@ -82,7 +84,7 @@ export function buildSkin(sh: Shape): Skin {
     }
     length.push(total / (NU * NV));
   });
-  const eu = 0.105, ev2 = 0.175, eye = body(eu, ev2);
+  const [eu, ev2] = sh.eye, eye = body(eu, ev2);
   const k = (Math.round(ev2 * (NV - 1)) * NU + Math.round(eu * (NU - 1))) * 4;
   return { pos, nrm, tan, side, length, head: { eye, eyeN: [nrm[k], nrm[k + 1], nrm[k + 2]], bill: c(0.0), dir: mul(dir(0.02), -1), r: wd(0.12) } };
 }

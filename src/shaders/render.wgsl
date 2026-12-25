@@ -54,7 +54,7 @@ fn skinVert(i: u32) -> SO { let s = i32(i / 3136u); let k = i % 3136u; let u = f
   else { let ring = noise2(o.uv * vec2f(30.0, 60.0)); a = a * (0.85 + 0.3 * ring); }
   let L = F.sun.xyz; let H = normalize(L + V); let sh = shadow(o.p, n); let nl = clamp(dot(n, L), 0.0, 1.0); let fr = 0.04 + 0.5 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   let c = a * (F.sunCol.xyz * nl * sh + skyLight(n) * ao) + F.sunCol.xyz * pow(max(dot(n, H), 0.0), pw) * gloss * sh * nl + skyLight(reflect(-V, n)) * fr * min(gloss * 1.5, 1.0);
-  return vec4f(tone(c), 1.0);
+  let far = smoothstep(1.6, 7.5, length(o.p)) * 0.92; return vec4f(tone(mix(c, (F.ground.xyz + F.sky.xyz) * 0.34, far)), 1.0);
 }
 
 // ---- far: a wood out of focus.  near: a few leaves too close to focus on
@@ -62,9 +62,9 @@ struct BO { @builtin(position) pos: vec4f, @location(0) d: vec2f, @location(1) @
 @vertex fn backVS(@builtin(vertex_index) i: u32) -> BO { var o: BO; let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0; o.pos = vec4f(p, 1.0, 1.0); o.d = p; return o; }
 @fragment fn backFS(o: BO) -> @location(0) vec4f {
   let d = normalize(F.fwd.xyz + F.right.xyz * o.d.x * F.right.w * F.up.w + F.up.xyz * o.d.y * F.right.w); let az = atan2(d.x, d.z); let el = d.y;
-  let m = noise2(vec2f(az * 2.2 + 3.0, el * 2.6)) * 0.6 + noise2(vec2f(az * 4.7, el * 5.0 + 9.0)) * 0.4;
-  var c = mix(F.ground.xyz * 0.85, F.sky.xyz * 0.62, smoothstep(-0.55, 0.55, el + (m - 0.5) * 0.7)); c = c * (0.62 + 0.62 * m);
-  for (var i = 0; i < 9; i++) { let h = f32(i); let a = (h11(h * 3.1 + 2.0) - 0.5) * 6.28; let q = vec2f(az - a - 6.2832 * round((az - a) / 6.2832), el - (h11(h * 7.7) * 0.9 - 0.25)); let r = 0.07 + 0.10 * h11(h * 5.3); let l = length(q) / r; c += F.sunCol.xyz * vec3f(0.95, 0.9, 0.6) * (1.0 - smoothstep(0.80, 1.05, l)) * (0.6 + 0.4 * l) * 0.05 * (0.4 + h11(h * 9.1)); }
+  let m = noise2(vec2f(az * 2.4 + 3.0, el * 2.8)) * 0.6 + noise2(vec2f(az * 5.3, el * 5.0 + 9.0)) * 0.4; let trunk = smoothstep(0.55, 0.85, noise1(az * 6.5 + 4.0 + 0.4 * el));
+  var c = mix(vec3f(0.050, 0.070, 0.026), vec3f(0.24, 0.29, 0.13), smoothstep(0.22, 0.78, m + el * 0.35)) * (F.sky.xyz * 0.7 + F.sunCol.xyz * 0.22); c = mix(c, F.sky.xyz * vec3f(0.62, 0.66, 0.60), smoothstep(0.0, 0.75, el + (m - 0.5) * 0.9) * 0.75); c = c * (1.0 - 0.38 * trunk);
+  for (var i = 0; i < 14; i++) { let h = f32(i); let a = (h11(h * 3.1 + 2.0) - 0.5) * 6.28; let q = vec2f(az - a - 6.2832 * round((az - a) / 6.2832), el - (h11(h * 7.7) * 0.8 - 0.22)); let r = 0.025 + 0.045 * h11(h * 5.3); let l = length(q) / r; c += F.sunCol.xyz * vec3f(0.80, 0.86, 0.42) * (1.0 - smoothstep(0.72, 1.12, l)) * (0.65 + 0.35 * l) * 0.075 * (0.35 + h11(h * 9.1)); }
   let g = h21(floor(o.pos.xy)) - 0.5; let v = 1.0 - 0.22 * dot(o.d, o.d); return vec4f(tone(c * v) + g / 255.0, 1.0);
 }
 @vertex fn leafVS(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> BO {
